@@ -136,7 +136,15 @@ export const mergePendingIntoProfile = (profileObj, pending) => {
     const mergeObj = (t, s) => ({ ...(t || {}), ...(s || {}) });
     if (pending.personal) merged.personal = mergeObj(merged.personal, pending.personal);
     if (pending.identity) merged.identity = mergeObj(merged.identity, pending.identity);
-    if (pending.contact) merged.contact = mergeObj(merged.contact, pending.contact);
+    if (pending.contact) {
+        merged.contact = mergeObj(merged.contact, pending.contact);
+        if (pending.contact.emergencyContact) {
+            merged.contact.emergencyContact = mergeObj(
+                profileObj.contact?.emergencyContact,
+                pending.contact.emergencyContact
+            );
+        }
+    }
     if (pending.family) merged.family = mergeObj(merged.family, pending.family);
     if (pending.employment) merged.employment = mergeObj(merged.employment, pending.employment);
     if (pending.compensation) {
@@ -284,7 +292,7 @@ export const SectionCard = ({ title, sectionName, icon: Icon, children, editMode
                         </button>
                     ) : isEditing ? (
                         <div className="flex space-x-2">
-                            <Button variants="ghost" onClick={() => setEditMode(false)} disabled={isLoading} className="text-slate-500 hover:text-slate-700 px-3 py-1.5">Cancel</Button>
+                            <Button variant="ghost" onClick={() => setEditMode(false)} disabled={isLoading} className="text-slate-500 hover:text-slate-700 px-3 py-1.5">Cancel</Button>
                             <Button onClick={() => onSave(sectionName)} isLoading={isLoading} className="px-3 py-1.5 shadow-sm">Save</Button>
                         </div>
                     ) : null

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '@/lib/apiClient';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
-import { format } from 'date-fns';
 import Button from '@/components/ui/Button';
 
 // Modular Tab Components
@@ -296,12 +295,6 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
         }
     }, [queryTab]);
 
-    useEffect(() => {
-        if (activeTab === 'requests') {
-            fetchHRISRequests();
-        }
-    }, [activeTab, fetchHRISRequests]);
-
     const handleViewForm = useCallback((targetUserId) => {
         setActiveTab('hris');
         if (targetUserId) {
@@ -310,8 +303,8 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
     }, [navigate]);
 
     const handleHRISApproveOther = async (id) => {
+        const toastId = toast.loading('Approving HRIS request...');
         try {
-            const toastId = toast.loading('Approving HRIS request...');
             await api.patch(`/dossier/${id}/approve-hris`);
             toast.dismiss(toastId);
             toast.success('HRIS Approved');
@@ -321,6 +314,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
                 fetchDossier();
             }
         } catch (error) {
+            toast.dismiss(toastId);
             console.error(error);
             toast.error('Failed to approve HRIS');
         }
@@ -329,8 +323,8 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
     const handleHRISRejectOther = async (id) => {
         const reason = window.prompt('Please enter a reason for rejection:');
         if (reason === null) return;
+        const toastId = toast.loading('Rejecting HRIS request...');
         try {
-            const toastId = toast.loading('Rejecting HRIS request...');
             await api.patch(`/dossier/${id}/reject-hris`, { reason });
             toast.dismiss(toastId);
             toast.success('HRIS Rejected');
@@ -340,6 +334,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
                 fetchDossier();
             }
         } catch (error) {
+            toast.dismiss(toastId);
             console.error(error);
             toast.error('Failed to reject HRIS');
         }
@@ -349,7 +344,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
         if (canApprove && activeTab === 'requests') {
             fetchHRISRequests();
         }
-    }, [activeTab, canApprove]);
+    }, [activeTab, canApprove, fetchHRISRequests]);
 
     const tabs = useMemo(() => {
         const nextTabs = [
@@ -404,8 +399,14 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
             setActiveTab('personal');
         } else if (activeTab === 'revised-details' && !canViewRevisions) {
             setActiveTab('personal');
+        } else if (activeTab === 'email-history' && !canViewEmailHistory) {
+            setActiveTab('personal');
+        } else if (activeTab === 'requests' && !canApprove) {
+            setActiveTab('personal');
+        } else if (activeTab === 'settings' && !canViewSettingsTab) {
+            setActiveTab('personal');
         }
-    }, [hasDossierModule, hasEssDocumentsModule, activeTab, canViewSalaryTab, canViewRevisions]);
+    }, [hasDossierModule, hasEssDocumentsModule, activeTab, canViewSalaryTab, canViewRevisions, canViewEmailHistory, canApprove, canViewSettingsTab]);
 
     useEffect(() => {
         const requestedTab = queryTab || initialTab;
@@ -696,8 +697,8 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
     };
 
     const handleExcelExport = async (targetUser = null) => {
+        const toastId = toast.loading('Generating Excel...');
         try {
-            const toastId = toast.loading('Generating Excel...');
             const targetUserId = targetUser?._id || null;
             const params = targetUserId ? { userId: targetUserId } : {};
             const response = await api.get('/dossier/export-excel', {
@@ -719,6 +720,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
             toast.dismiss(toastId);
             toast.success('Excel exported successfully');
         } catch (error) {
+            toast.dismiss(toastId);
             console.error(error);
             toast.error('Failed to export Excel');
         }
@@ -1032,7 +1034,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
                     {activeTab === 'history' && (
                         <HistoryTab historyLogs={historyLogs} />
                     )}
-                    {activeTab === 'email-history' && (
+                    {activeTab === 'email-history' && canViewEmailHistory && (
                         <EmailHistoryTab
                             emailHistoryByTab={emailHistoryByTab}
                             emailHistoryTab={emailHistoryTab}
@@ -1040,7 +1042,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
                             loadingEmailHistory={loadingEmailHistory}
                         />
                     )}
-                    {activeTab === 'requests' && (
+                    {activeTab === 'requests' && canApprove && (
                         <HrisRequestsTab
                             hrisRequests={hrisRequests}
                             loadingRequests={loadingRequests}
@@ -1052,7 +1054,7 @@ const EmployeeDossier = ({ userId: propUserId, embedded = false, initialTab = 'p
                             onViewForm={handleViewForm}
                         />
                     )}
-                    {activeTab === 'settings' && (
+                    {activeTab === 'settings' && canViewSettingsTab && (
                         <SettingsTab
                             canViewRolesSettings={canViewRolesSettings}
                             canViewAttendanceSettings={canViewAttendanceSettings}

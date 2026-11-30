@@ -5,9 +5,10 @@ import {
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import Button from '@/components/ui/Button';
 import { 
-    Field, DiffField, PendingHighlight, SkillsInput 
+    Field, DiffField, PendingHighlight, SkillsInput, mergePendingIntoProfile 
 } from '@/features/employee-dossier/utils/DossierHelpers';
 
 export const getStatusBadge = (status) => {
@@ -39,11 +40,11 @@ export const HrisTab = ({
     handleInputChange,
     handleEmergencyChange,
     handleAddressChange,
-    handleBreakupChange,
     handleArrayChange,
     addArrayItem,
     removeArrayItem
 }) => {
+    const { refreshProfile } = useAuth();
     // Local States
     const [validationErrors, setValidationErrors] = useState({});
     const [savingSection, setSavingSection] = useState(null);
@@ -58,7 +59,7 @@ export const HrisTab = ({
     const isEditing = editMode === 'hris';
     const isAdmin = currentUser?.roles?.some(r => {
         const name = typeof r === 'string' ? r : r?.name;
-        return name === 'Admin';
+        return ['Admin', 'System Admin', 'Super Admin'].includes(name);
     });
     const hrisStatus = profile.hris?.status || 'Draft';
     const pend = pendingUpdates || {};
@@ -298,7 +299,30 @@ export const HrisTab = ({
 
         try {
             setSavingSection('hris');
-            const dataToSubmit = { ...formData };
+            const isDirectWrite = isAdmin && !isSelf;
+
+            const dataToSubmit = {
+                personal: formData.personal ? { ...formData.personal } : undefined,
+                identity: formData.identity ? { ...formData.identity } : undefined,
+                contact: formData.contact ? { ...formData.contact } : undefined,
+                family: formData.family ? { ...formData.family } : undefined,
+                education: formData.education,
+                experience: formData.experience,
+                skills: formData.skills,
+                hris: formData.hris ? { ...formData.hris } : {}
+            };
+
+            if (isDirectWrite) {
+                if (formData.employment) dataToSubmit.employment = { ...formData.employment };
+                if (formData.compensation) dataToSubmit.compensation = { ...formData.compensation };
+            } else if (formData.compensation) {
+                dataToSubmit.compensation = {
+                    bankDetails: formData.compensation.bankDetails,
+                    isUanApplicable: formData.compensation.isUanApplicable,
+                    uanNumber: formData.compensation.uanNumber
+                };
+            }
+
             if (dataToSubmit.identity?.aadhaarNumber) {
                 dataToSubmit.identity = {
                     ...dataToSubmit.identity,
@@ -308,19 +332,20 @@ export const HrisTab = ({
 
             let declared = forceIsDeclared !== undefined ? forceIsDeclared : !!formData.hris?.isDeclared;
 
-            const isDirectWrite = isAdmin && !isSelf;
             if (isDirectWrite) {
                 declared = true;
             }
 
-            if (!dataToSubmit.hris) dataToSubmit.hris = {};
             dataToSubmit.hris.isDeclared = declared;
 
             await api.patch(`/dossier/${userId}/submit-hris`, dataToSubmit);
             toast.success(declared ? 'EIS Form submitted for approval' : 'EIS Form saved as draft');
             setEditMode(false);
             setShowHrisConfirmModal(false);
-            fetchDossier();
+            await fetchDossier();
+            if (isSelf && refreshProfile) {
+                await refreshProfile();
+            }
         } catch (error) {
             console.error(error);
             toast.error(error.response?.data?.message || 'Failed to save EIS form');
@@ -341,13 +366,14 @@ export const HrisTab = ({
     };
 
     const handleHRISApproveOther = async (id) => {
+        const toastId = toast.loading('Approving HRIS request...');
         try {
-            const toastId = toast.loading('Approving HRIS request...');
             await api.patch(`/dossier/${id}/approve-hris`);
             toast.dismiss(toastId);
             toast.success('HRIS Approved');
             fetchDossier();
         } catch (error) {
+            toast.dismiss(toastId);
             console.error(error);
             toast.error('Failed to approve HRIS');
         }
@@ -356,13 +382,14 @@ export const HrisTab = ({
     const handleHRISRejectOther = async (id) => {
         const reason = window.prompt('Please enter a reason for rejection:');
         if (reason === null) return;
+        const toastId = toast.loading('Rejecting HRIS request...');
         try {
-            const toastId = toast.loading('Rejecting HRIS request...');
             await api.patch(`/dossier/${id}/reject-hris`, { reason });
             toast.dismiss(toastId);
             toast.success('HRIS Rejected');
             fetchDossier();
         } catch (error) {
+            toast.dismiss(toastId);
             console.error(error);
             toast.error('Failed to reject HRIS');
         }
@@ -1501,7 +1528,7 @@ export const HrisTab = ({
 
             {isEditing && (
                 <div className="flex justify-end space-x-4 pt-8 mt-10 border-t border-slate-100">
-                    <Button variants="ghost" onClick={() => { setEditMode(false); setFormData(profile); }}>Discard Changes</Button>
+                    <Button variant="ghost" onClick={() => { setEditMode(false); setFormData(pendingUpdates ? mergePendingIntoProfile(profile, pendingUpdates) : profile); }}>Discard Changes</Button>
                     <Button onClick={handleHRISSaveClick} isLoading={savingSection === 'hris'} className="px-8 flex items-center shadow-lg">
                         <Save size={18} className="mr-2" /> Complete & Save Form
                     </Button>

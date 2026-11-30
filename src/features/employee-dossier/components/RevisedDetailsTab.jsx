@@ -9,14 +9,13 @@ import {
     CalendarDays, Search
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { format, isPast, isFuture, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import Skeleton from '@/components/ui/Skeleton';
 
 import {
     buildMasterSalaryStructure,
     createDefaultSalaryData,
     PT_STATE_LIST,
-    fmtMoney,
     parseBool
 } from '@/features/payroll/utils/payroll';
 
@@ -207,7 +206,6 @@ const SearchableUserSelect = ({ users = [], value, onChange, placeholder = "-- N
 export const RevisedDetailsTab = ({
     employeeId,
     profile,
-    currentUserRoles = [],
     onRevisionApplied,
     onUpdateSuccess
 }) => {
@@ -231,9 +229,7 @@ export const RevisedDetailsTab = ({
     // Data States
     const [revisions, setRevisions] = useState([]);
     const [scheduledCount, setScheduledCount] = useState(0);
-    const [activeRevision, setActiveRevision] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [statusFilter, setStatusFilter] = useState('all'); // all, scheduled, active, superseded, cancelled
 
     // Reference Data for Dropdowns
     const [departments, setDepartments] = useState([]);
@@ -255,7 +251,6 @@ export const RevisedDetailsTab = ({
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
-    const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [selectedRevision, setSelectedRevision] = useState(null);
 
     // Form State for Create / Edit
@@ -271,7 +266,6 @@ export const RevisedDetailsTab = ({
     const [showAttendanceSection, setShowAttendanceSection] = useState(false);
     const [showLeaveSection, setShowLeaveSection] = useState(false);
     const [showSalarySection, setShowSalarySection] = useState(false);
-    const [ctcPeriod, setCtcPeriod] = useState('monthly');
 
     // Leave Management State
     const [leavePolicies, setLeavePolicies] = useState([]);
@@ -322,18 +316,6 @@ export const RevisedDetailsTab = ({
         // Permissions
         roleId: ''
     });
-
-    const isAuthorizedToManage = useMemo(() => {
-        const roleList = currentUser?.roles?.map(r => (typeof r === 'string' ? r : r?.name)) || [];
-        const isAdmin = roleList.some(r => ['Admin', 'Super Admin', 'System Admin'].includes(r));
-        const hasPerm = currentUser?.permissions?.includes('employee.revision.manage') ||
-            currentUser?.permissions?.includes('employee.revision.create') ||
-            currentUser?.permissions?.includes('employee.revision.update') ||
-            currentUser?.permissions?.includes('employee.revision.cancel') ||
-            currentUser?.permissions?.includes('*') ||
-            currentUser?.hasAllPermissions;
-        return Boolean(isAdmin || hasPerm);
-    }, [currentUser]);
 
     const canCreateRevision = useMemo(() => {
         const roleList = currentUser?.roles?.map(r => (typeof r === 'string' ? r : r?.name)) || [];
@@ -481,7 +463,6 @@ export const RevisedDetailsTab = ({
             setRevisions(revList);
             setScheduledCount(res.data?.scheduledCount || revList.filter(r => r.status === 'scheduled').length);
             const active = res.data?.activeRevision || revList.find(r => r.status === 'active') || revList[0] || null;
-            setActiveRevision(active);
             setSelectedRevision(prev => {
                 if (prev && revList.some(r => String(r._id) === String(prev._id))) {
                     return revList.find(r => String(r._id) === String(prev._id));
@@ -861,11 +842,6 @@ export const RevisedDetailsTab = ({
         setShowCancelModal(true);
     };
 
-    const handleOpenDetailsModal = (rev) => {
-        setSelectedRevision(rev);
-        setShowDetailsModal(true);
-    };
-
     const isDateBackdated = useMemo(() => {
         if (!effectiveDate) return false;
         const selected = new Date(effectiveDate);
@@ -1182,12 +1158,6 @@ export const RevisedDetailsTab = ({
         }
     };
 
-    // Filtered Revisions List
-    const filteredRevisions = useMemo(() => {
-        if (statusFilter === 'all') return revisions;
-        return revisions.filter(r => r.status === statusFilter);
-    }, [revisions, statusFilter]);
-
     // Status Badge Helper
     const renderStatusBadge = (status) => {
         switch (status) {
@@ -1223,9 +1193,6 @@ export const RevisedDetailsTab = ({
                 return <span className="text-[10px] text-slate-500">{status}</span>;
         }
     };
-
-    const isSalariedMode = salaryDraft.payType !== 'hourly' && salaryDraft.payType !== 'flat';
-    const isStructuredMode = parseBool(salaryDraft.useSalaryComponents, true);
 
     return (
         <div className="space-y-4 text-slate-700">
@@ -1495,7 +1462,7 @@ export const RevisedDetailsTab = ({
                                 const empTypeVal = changesByField['employmentType']?.revisedDisplayValue || empState.employmentType || 'Full Time';
                                 const workLocVal = changesByField['workLocation']?.revisedDisplayValue || empState.workLocation || 'Not Set';
                                 const roleVal = changesByField['roleId']?.revisedDisplayValue || changesByField['roles']?.revisedDisplayValue || empState.roleName || 'Employee';
-                                const isTotalWorkforceVal = changesByField['isTotalWorkforce'] !== undefined ? (Boolean(changesByField['isTotalWorkforce'].revisedValue) ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)') : (empState.isTotalWorkforce ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)');
+                                const isTotalWorkforceVal = changesByField['isTotalWorkforce'] !== undefined ? (changesByField['isTotalWorkforce'].revisedValue ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)') : (empState.isTotalWorkforce ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)');
 
                                 const attModeVal = changesByField['attendanceMode']?.revisedDisplayValue || (empState.attendanceMode === 'clock_in_out' ? 'Clock In / Out (Standard)' : empState.attendanceMode === 'present_only' ? 'Present Only' : empState.attendanceMode || 'Clock In / Out');
                                 const attShiftVal = changesByField['attendanceShiftCode']?.revisedDisplayValue || changesByField['attendanceShift']?.revisedDisplayValue || empState.attendanceShiftCode || 'general';

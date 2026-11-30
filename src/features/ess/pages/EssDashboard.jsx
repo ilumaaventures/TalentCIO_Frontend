@@ -14,6 +14,7 @@ import api from '@/lib/apiClient';
 import { getMyClaims, getMyStats as getReimbStats } from '@/features/reimbursement/api/reimbursementApi';
 import { formatINR } from '@/features/reimbursement/utils/reimbursementConstants';
 import SubmitClaimModal from '@/features/reimbursement/components/SubmitClaimModal';
+import CheckoutConfirmModal from '@/features/attendance/components/CheckoutConfirmModal';
 
 // ─── Compact Card Primitive ───────────────────────────────────────────────────
 
@@ -90,6 +91,7 @@ const AttendanceTile = () => {
     const [today, setToday] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
+    const [showCheckoutConfirm, setShowCheckoutConfirm] = useState(false);
 
     const fetchToday = useCallback(() => {
         api.get('/attendance/today')
@@ -145,9 +147,14 @@ const AttendanceTile = () => {
         );
     };
 
-    const handleClockOut = async (e) => {
+    const handleClockOut = (e) => {
         e?.preventDefault();
         e?.stopPropagation();
+        setShowCheckoutConfirm(true);
+    };
+
+    const confirmClockOut = async () => {
+        setShowCheckoutConfirm(false);
 
         if (!navigator.geolocation) {
             toast.error('Geolocation is not supported by your browser.');
@@ -286,6 +293,12 @@ const AttendanceTile = () => {
                     </div>
                 </div>
             )}
+            <CheckoutConfirmModal
+                open={showCheckoutConfirm}
+                onClose={() => setShowCheckoutConfirm(false)}
+                onConfirm={confirmClockOut}
+                loading={actionLoading}
+            />
         </PremiumCard>
     );
 };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import api from '@/lib/apiClient';
 import {
   TrendingUp,
@@ -15,7 +15,6 @@ import {
   BarChart2,
   Calendar
 } from 'lucide-react';
-import toast from 'react-hot-toast';
 
 const formatCurrency = (val) => {
   const num = Number(val) || 0;
@@ -32,7 +31,7 @@ const SalesPerformanceTab = ({ userId, userName }) => {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
 
-  const fetchPerformance = async (yearToFetch) => {
+  const fetchPerformance = useCallback(async (yearToFetch) => {
     setLoading(true);
     try {
       const res = await api.get(`/crm/forecast/performance/${userId}?year=${yearToFetch}`);
@@ -45,13 +44,13 @@ const SalesPerformanceTab = ({ userId, userName }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     if (userId) {
       fetchPerformance(selectedYear);
     }
-  }, [userId, selectedYear]);
+  }, [userId, selectedYear, fetchPerformance]);
 
   if (loading) {
     return (

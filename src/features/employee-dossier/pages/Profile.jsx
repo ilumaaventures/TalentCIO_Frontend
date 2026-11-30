@@ -218,7 +218,7 @@ const PASSWORD_RULES = [
     { id: 'length',    label: 'At least 8 characters',           test: (p) => p.length >= 8 },
     { id: 'upper',     label: 'One uppercase letter (A–Z)',       test: (p) => /[A-Z]/.test(p) },
     { id: 'number',    label: 'One number (0–9)',                 test: (p) => /[0-9]/.test(p) },
-    { id: 'special',   label: 'One special character (!@#$…)',    test: (p) => /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(p) },
+    { id: 'special',   label: 'One special character (!@#$…)',    test: (p) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(p) },
 ];
 
 const validatePassword = (password) => PASSWORD_RULES.every(r => r.test(password));
@@ -906,7 +906,7 @@ const Profile = () => {
                                             {profile.reportingManagers.map(manager => (
                                                 <div key={manager._id} className="flex items-center p-2 bg-blue-50 rounded border border-blue-100">
                                                     <div className="h-8 w-8 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center font-bold text-xs mr-2">
-                                                        {manager.firstName.charAt(0)}
+                                                        {manager.firstName?.charAt(0) || ''}
                                                     </div>
                                                     <div>
                                                         <div className="text-sm font-bold text-slate-800">{manager.firstName} {manager.lastName}</div>
@@ -1106,7 +1106,7 @@ const Profile = () => {
                                             <td className="px-6 py-3">
                                                 <div className="flex items-center space-x-3">
                                                     <div className="h-8 w-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs">
-                                                        {report.firstName.charAt(0)}
+                                                        {report.firstName?.charAt(0) || ''}
                                                     </div>
                                                     <span className="font-medium text-slate-700">{report.firstName} {report.lastName}</span>
                                                 </div>

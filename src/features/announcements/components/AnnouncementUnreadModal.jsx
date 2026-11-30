@@ -20,9 +20,6 @@ const getFocusableElements = (container) => {
  * @param {boolean} props.acknowledged - Whether the checkbox is ticked for the current slide.
  * @param {(checked: boolean) => void} props.onAcknowledgedChange - Checkbox state setter.
  * @param {() => void} props.onContinue - Advance handler after acknowledgement.
- * @param {string[]} props.reactionTypes - Available reaction types.
- * @param {string} props.reactionLoadingKey - Active reaction loader key.
- * @param {(id: string, type: string) => void} props.onReact - Reaction callback.
  */
 const AnnouncementUnreadModal = ({
   announcements,
@@ -30,9 +27,6 @@ const AnnouncementUnreadModal = ({
   acknowledged,
   onAcknowledgedChange,
   onContinue,
-  reactionTypes = [],
-  reactionLoadingKey = '',
-  onReact,
 }) => {
   const modalRef = useRef(null);
   const checkboxRef = useRef(null);

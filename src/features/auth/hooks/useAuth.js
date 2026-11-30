@@ -20,7 +20,6 @@ import {
   selectImpersonation
 } from '@/features/auth/authSlice';
 import { hasModuleEnabled } from '@/config/enabledModules';
-import { isAdminUser } from '@/config/accessPolicies';
 
 export const useAuth = () => {
   const dispatch = useAppDispatch();

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Settings, ArrowLeft, CheckCircle, Upload, Trash2, Palette, Building2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Button from '@/components/ui/Button';
@@ -54,17 +54,19 @@ export const SettingsTab = ({
     const navigate = useNavigate();
     const companySettingsSectionRef = useRef(null);
     const [activeCompanyTab, setActiveCompanyTab] = useState('logo');
+    const [shouldScrollToCompanySettings, setShouldScrollToCompanySettings] = useState(false);
 
-    const scrollToCompanySettings = () => {
-        setTimeout(() => {
-            if (companySettingsSectionRef.current) {
-                companySettingsSectionRef.current.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-            }
+    useEffect(() => {
+        if (!shouldScrollToCompanySettings || !isCompanySettingsOpen) return;
+        const timer = setTimeout(() => {
+            companySettingsSectionRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+            });
+            setShouldScrollToCompanySettings(false);
         }, 100);
-    };
+        return () => clearTimeout(timer);
+    }, [shouldScrollToCompanySettings, isCompanySettingsOpen]);
 
     const settingCards = [
         {
@@ -109,7 +111,7 @@ export const SettingsTab = ({
             description: 'Configure workspace logo, company profile details, and profile photo policies.',
             action: () => {
                 setIsCompanySettingsOpen(true);
-                scrollToCompanySettings();
+                setShouldScrollToCompanySettings(true);
             }
         },
         {
