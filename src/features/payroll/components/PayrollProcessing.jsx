@@ -524,9 +524,8 @@ const PayrollProcessing = () => {
       }
     }
 
-    const isLwfMonth = !month || (Number(month) % 6 === 0);
     let lwf = 0;
-    if (row.lwfEnabled !== false && isLwfMonth && ctc > 0 && totalEarnings > 0) {
+    if (row.lwfEnabled !== false && ctc > 0 && totalEarnings > 0) {
       lwf = emp.deductions?.lwfEmployee || emp.deductions?.lwf || lwfEmployeeRate;
     }
 
@@ -2454,7 +2453,7 @@ const PayrollProcessing = () => {
                         {snap.pf > 0 && <DeductionRow label="Provident Fund (Employee PF)" amount={snap.pf} />}
                         {snap.esi > 0 && <DeductionRow label="ESI (Employee Contribution)" amount={snap.esi} />}
                         {snap.pt > 0 && <DeductionRow label="Professional Tax (PT)" amount={snap.pt} />}
-                        {snap.lwf > 0 && <DeductionRow label="Labour Welfare Fund (LWF)" amount={snap.lwf} />}
+                        {snap.lwf > 0 && <DeductionRow label="Employee LWF" amount={snap.lwf} />}
                         {(snap.tds > 0 || Number(breakdownEmployee.ctcMonthly || breakdownEmployee.monthlyCTC) > 0) && (
                           <DeductionRow
                             label="Income Tax (TDS)"
