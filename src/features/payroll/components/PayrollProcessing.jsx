@@ -256,8 +256,12 @@ const PayrollProcessing = () => {
           ptEnabled: emp.flags?.ptEnabled !== undefined ? emp.flags.ptEnabled : true,
           lwfEnabled: emp.flags?.lwfEnabled !== undefined ? emp.flags.lwfEnabled : true,
           gratuityEnabled: emp.flags?.gratuityEnabled !== undefined ? emp.flags.gratuityEnabled : true,
-          includePfInCTC: true,
-          includeGratuityInCTC: true,
+          ltaEnabled: emp.flags?.ltaEnabled !== undefined ? emp.flags.ltaEnabled : true,
+          includePfInCTC: emp.flags?.includePfInCTC !== undefined ? emp.flags.includePfInCTC : false,
+          includeGratuityInCTC: emp.flags?.includeGratuityInCTC !== undefined ? emp.flags.includeGratuityInCTC : true,
+          vpfPercent: emp.flags?.vpfPercent ?? 0,
+          insuranceAmount: emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? '',
+          employerNPS: emp.employerContributions?.nps ?? emp.flags?.employerNPS ?? '',
           basicPercent: bPct,
           hraPercent: hPct,
           overtime: { weekdayHours: 0, weekendHours: 0, holidayHours: 0, customAmount: 0 }
@@ -319,12 +323,29 @@ const PayrollProcessing = () => {
 
     const componentsBreakdown = {};
     let sumOfNonRemainder = 0;
+    let flexiDeductionsSum = 0;
+    let grossDeductionsSum = 0;
+
+    const isCompActive = (c) => {
+      if ((c.id === 'lta' || (c.name && c.name.toLowerCase() === 'lta')) && row.ltaEnabled === false) {
+        return false;
+      }
+      return row[`${c.id}Enabled`] !== false;
+    };
+
+    const isInsuranceComp = (c) =>
+      c.id === 'medical_insurance' ||
+      c.id === 'insurance' ||
+      c.id === 'insuranceAmount' ||
+      (c.name && c.name.toLowerCase().includes('insurance'));
 
     // Pass 1: Compute non-remainder earnings from settings and employee structure
     activeEarningComponents.forEach(c => {
       if (c.linkedTo !== 'remainder') {
         let masterVal = 0;
-        if (c.id === 'basic' || c.linkedTo === 'ctc_percent') {
+        if (!isCompActive(c)) {
+          masterVal = 0;
+        } else if (c.id === 'basic' || c.linkedTo === 'ctc_percent') {
           const overridePct = row[`${c.id}Percent`] !== undefined
             ? Number(row[`${c.id}Percent`])
             : (c.id === 'basic' && row.basicPercent !== undefined ? Number(row.basicPercent) : undefined);
@@ -365,7 +386,7 @@ const PayrollProcessing = () => {
                     : (Number(c.linkValue) || 0)));
         }
         const paidVal = Math.round(masterVal * ratio);
-        componentsBreakdown[c.id] = { id: c.id, name: c.name, master: masterVal, paid: paidVal, linkedTo: c.linkedTo };
+        componentsBreakdown[c.id] = { id: c.id, name: c.name, type: 'earning', master: masterVal, paid: paidVal, linkedTo: c.linkedTo };
         if (c.includeInCTC !== false) {
           sumOfNonRemainder += masterVal;
         }
@@ -375,23 +396,71 @@ const PayrollProcessing = () => {
     // Statutory deductions needed for Remainder calculation
     const basicMaster = componentsBreakdown['basic']?.master || 0;
 
-    const pfEmployerInCTC = (row.pfEnabled !== false && ctc > 0 && basicMaster > 0)
+    // Pass 1b: Compute dynamic deduction components from settings
+    let hasFlexiInsuranceDeduction = false;
+    activeSalaryComponents.forEach(c => {
+      if (c.type === 'deduction') {
+        const isFlexiDed = Boolean(c.deductFromFlexi || c.includeInCTC);
+        if (isFlexiDed && isInsuranceComp(c)) {
+          hasFlexiInsuranceDeduction = true;
+        }
+        let masterVal = 0;
+        if (!isCompActive(c)) {
+          masterVal = 0;
+        } else if (c.linkedTo === 'ctc_percent') {
+          const overridePct = row[`${c.id}Percent`];
+          const pct = (overridePct !== undefined ? Number(overridePct) : (Number(c.linkValue) || 0)) / 100;
+          masterVal = ctc > 0 ? Math.round(ctc * pct) : 0;
+        } else if (c.linkedTo === 'basic_percent') {
+          const overridePct = row[`${c.id}Percent`];
+          const pct = (overridePct !== undefined ? Number(overridePct) : (Number(c.linkValue) || 0)) / 100;
+          masterVal = basicMaster > 0 ? Math.round(basicMaster * pct) : 0;
+        } else {
+          if (isInsuranceComp(c) && row.insuranceAmount !== undefined && row.insuranceAmount !== '') {
+            masterVal = Number(row.insuranceAmount) || 0;
+          } else {
+            masterVal = row[c.id] !== undefined && row[c.id] !== ''
+              ? Number(row[c.id])
+              : (emp.deductions?.[c.id] !== undefined
+                  ? Number(emp.deductions[c.id])
+                  : (isInsuranceComp(c)
+                      ? Number(emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? c.linkValue ?? 0)
+                      : (Number(c.linkValue) || 0)));
+          }
+        }
+        const paidVal = Math.round(masterVal * ratio);
+        componentsBreakdown[c.id] = { id: c.id, name: c.name, type: 'deduction', deductFromFlexi: isFlexiDed, master: masterVal, paid: paidVal, linkedTo: c.linkedTo };
+        if (isFlexiDed) {
+          flexiDeductionsSum += masterVal;
+        } else {
+          grossDeductionsSum += paidVal;
+        }
+      }
+    });
+
+    const pfEmployerAmt = (row.pfEnabled !== false && ctc > 0 && basicMaster > 0)
       ? (config?.pfCalculationType === 'fixed' ? Number(config.pfAmountEmployer || 1800) : Math.round(Math.min(basicMaster, Number(config?.pfCap || 15000)) * (Number(config?.pfEmployerRate) || 0.12)))
       : 0;
-    const gratuityInCTC = (row.gratuityEnabled !== false && ctc > 0 && basicMaster > 0)
+    const pfEmployerInCTC = row.includePfInCTC === true ? pfEmployerAmt : 0;
+    const gratuityAmt = (row.gratuityEnabled !== false && ctc > 0 && basicMaster > 0)
       ? Math.round(basicMaster * (Number(config?.gratuityRate) || 0.0481))
       : 0;
+    const gratuityInCTC = row.includeGratuityInCTC !== false ? gratuityAmt : 0;
     const lwfEmployerInCTC = (row.lwfEnabled !== false && ctc > 0) ? (Number(config?.lwfEmployer) || 35) : 0;
-    const insuranceEmployerAmt = Number(emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? 0);
-    const insuranceInCTC = (emp.flags?.insuranceDeductFromFlexi !== false && ctc > 0) ? insuranceEmployerAmt : 0;
-    const npsEmployerAmt = Number(emp.employerContributions?.nps ?? emp.flags?.employerNPS ?? 0);
+    const insuranceEmployerAmt = row.insuranceAmount !== undefined && row.insuranceAmount !== ''
+      ? Number(row.insuranceAmount) || 0
+      : Number(emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? 0);
+    const insuranceInCTC = (!hasFlexiInsuranceDeduction && emp.flags?.insuranceDeductFromFlexi !== false && ctc > 0) ? insuranceEmployerAmt : 0;
+    const npsEmployerAmt = row.employerNPS !== undefined && row.employerNPS !== ''
+      ? Number(row.employerNPS) || 0
+      : Number(emp.employerContributions?.nps ?? emp.flags?.employerNPS ?? 0);
 
     // Pass 2: Compute remainder earnings (One component must act as the CTC balance remainder)
     activeEarningComponents.forEach(c => {
       if (c.linkedTo === 'remainder') {
-        const masterRemainder = ctc > 0 ? Math.max(0, ctc - sumOfNonRemainder - pfEmployerInCTC - gratuityInCTC - lwfEmployerInCTC - insuranceInCTC - npsEmployerAmt) : 0;
+        const masterRemainder = ctc > 0 ? Math.max(0, ctc - sumOfNonRemainder - flexiDeductionsSum - pfEmployerInCTC - gratuityInCTC - lwfEmployerInCTC - insuranceInCTC - npsEmployerAmt) : 0;
         const paidRemainder = Math.round(masterRemainder * ratio);
-        componentsBreakdown[c.id] = { id: c.id, name: c.name, master: masterRemainder, paid: paidRemainder, linkedTo: 'remainder' };
+        componentsBreakdown[c.id] = { id: c.id, name: c.name, type: 'earning', master: masterRemainder, paid: paidRemainder, linkedTo: 'remainder' };
       }
     });
 
@@ -410,7 +479,9 @@ const PayrollProcessing = () => {
     const otherEarningsSum = (row.otherEarnings || []).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
     const reimbursements = emp.reimbursementsTotal || (emp.reimbursements ? emp.reimbursements.reduce((acc, r) => acc + (Number(r.approved) || 0), 0) : 0);
 
-    const totalEarningComponentsPaid = Object.values(componentsBreakdown).reduce((sum, item) => sum + (item.paid || 0), 0);
+    const totalEarningComponentsPaid = Object.values(componentsBreakdown)
+      .filter(item => item.type !== 'deduction')
+      .reduce((sum, item) => sum + (item.paid || 0), 0);
     const totalEarnings = totalEarningComponentsPaid + jBonus + lBonus + inc + sBonus + otherEarningsSum + reimbursements;
 
     // Settings-derived statutory parameters
@@ -428,6 +499,10 @@ const PayrollProcessing = () => {
       } else {
         const pfBase = Math.min(basic, pfCap);
         pf = emp.deductions?.pfEmployee || emp.deductions?.pf || Math.round(pfBase * pfRate);
+      }
+      const vpfPct = Number(row.vpfPercent) || 0;
+      if (vpfPct > 0) {
+        pf += Math.round(basic * (vpfPct / 100));
       }
     }
 
@@ -455,11 +530,13 @@ const PayrollProcessing = () => {
       lwf = emp.deductions?.lwfEmployee || emp.deductions?.lwf || lwfEmployeeRate;
     }
 
-    const tds = row.tds !== '' && row.tds !== undefined ? Number(row.tds) : (ctc > 0 ? (emp.deductions?.tds || 0) : 0);
+    const tds = row.tdsEnabled === false
+      ? 0
+      : (row.tds !== '' && row.tds !== undefined ? Number(row.tds) : (ctc > 0 ? (emp.deductions?.tds || 0) : 0));
     const otherDeductionsSum = (row.otherDeductions || []).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
     const loanDeduction = ctc > 0 ? (emp.deductions?.loanDeduction || 0) : 0;
 
-    const totalDeductions = pf + esi + pt + lwf + tds + otherDeductionsSum + loanDeduction;
+    const totalDeductions = pf + esi + pt + lwf + tds + otherDeductionsSum + loanDeduction + grossDeductionsSum;
     const rawNet = totalEarnings - totalDeductions;
     const netSalary = Math.max(0, rawNet);
     const isClamped = rawNet < 0;
@@ -478,8 +555,8 @@ const PayrollProcessing = () => {
       pt,
       lwf,
       tds,
-      pfEmployer: pfEmployerInCTC,
-      gratuityEmployer: gratuityInCTC,
+      pfEmployer: pfEmployerAmt,
+      gratuityEmployer: gratuityAmt,
       lwfEmployer: lwfEmployerInCTC,
       insuranceEmployer: insuranceEmployerAmt,
       npsEmployer: npsEmployerAmt,
@@ -608,6 +685,18 @@ const PayrollProcessing = () => {
           const row = rows[empId] || {};
           const excludedIds = new Set(row.excludedClaimIds || []);
           const filteredClaims = (emp.claims || emp.reimbursements || []).filter(c => !excludedIds.has(c._id));
+          const componentOverrides = {};
+          activeSalaryComponents.forEach(c => {
+            if (row[`${c.id}Enabled`] !== undefined) {
+              componentOverrides[`${c.id}Enabled`] = row[`${c.id}Enabled`];
+            }
+            if (row[`${c.id}Percent`] !== undefined && row[`${c.id}Percent`] !== '') {
+              componentOverrides[`${c.id}Percent`] = Number(row[`${c.id}Percent`]);
+            }
+            if (row[c.id] !== undefined && row[c.id] !== '') {
+              componentOverrides[c.id] = Number(row[c.id]);
+            }
+          });
           return {
             employeeId: empId,
             userId: empId,
@@ -624,22 +713,32 @@ const PayrollProcessing = () => {
               ptEnabled: row.ptEnabled,
               lwfEnabled: row.lwfEnabled,
               gratuityEnabled: row.gratuityEnabled,
+              ltaEnabled: row.ltaEnabled,
+              includePfInCTC: row.includePfInCTC,
+              includeGratuityInCTC: row.includeGratuityInCTC,
+              vpfPercent: Number(row.vpfPercent) || 0,
+              ...(row.insuranceAmount !== '' && row.insuranceAmount !== undefined ? { insuranceAmount: Number(row.insuranceAmount) || 0 } : {}),
+              ...(row.employerNPS !== '' && row.employerNPS !== undefined ? { employerNPS: Number(row.employerNPS) || 0 } : {}),
               basicPercent: row.basicPercent,
               hraPercent: row.hraPercent
             },
+            componentOverrides,
             variablePay: {
               joiningBonus: Number(row.joiningBonus) || 0,
+              loyaltyBonus: Number(row.loyaltyBonus) || 0,
               incentive: Number(row.incentive) || 0,
               specialBonus: Number(row.specialBonus) || 0,
               otherAllowanceArrear: Number(row.otherAllowanceArrear) || 0
             },
             earnings: {
-              overtime: Number(row.overtime?.customAmount) || 0
+              overtime: Number(row.overtime?.customAmount) || 0,
+              otherEarnings: (row.otherEarnings || []).filter(e => e && String(e.name || '').trim() !== '')
             },
             deductions: {
               ...(row.tds !== '' && row.tds !== undefined ? { tds: Number(row.tds) } : {}),
               loanDeduction: Number(emp.deductions?.loanDeduction) || 0,
-              advanceDeduction: Number(emp.deductions?.advanceDeduction) || 0
+              advanceDeduction: Number(emp.deductions?.advanceDeduction) || 0,
+              otherDeductions: (row.otherDeductions || []).filter(d => d && String(d.name || '').trim() !== '')
             },
             reimbursements: filteredClaims
           };
@@ -770,8 +869,20 @@ const PayrollProcessing = () => {
           ptEnabled: row.ptEnabled,
           lwfEnabled: row.lwfEnabled,
           gratuityEnabled: row.gratuityEnabled,
+          ltaEnabled: row.ltaEnabled,
+          includePfInCTC: row.includePfInCTC,
+          includeGratuityInCTC: row.includeGratuityInCTC,
+          vpfPercent: Number(row.vpfPercent) || 0,
+          ...(row.insuranceAmount !== '' && row.insuranceAmount !== undefined ? { insuranceAmount: Number(row.insuranceAmount) || 0 } : {}),
+          ...(row.employerNPS !== '' && row.employerNPS !== undefined ? { employerNPS: Number(row.employerNPS) || 0 } : {}),
           basicPercent: row.basicPercent,
-          hraPercent: row.hraPercent
+          hraPercent: row.hraPercent,
+          componentOverrides: activeSalaryComponents.reduce((acc, c) => {
+            if (row[`${c.id}Enabled`] !== undefined) acc[`${c.id}Enabled`] = row[`${c.id}Enabled`];
+            if (row[`${c.id}Percent`] !== undefined && row[`${c.id}Percent`] !== '') acc[`${c.id}Percent`] = Number(row[`${c.id}Percent`]);
+            if (row[c.id] !== undefined && row[c.id] !== '') acc[c.id] = Number(row[c.id]);
+            return acc;
+          }, {})
         }
       });
 
@@ -973,8 +1084,12 @@ const PayrollProcessing = () => {
         ptEnabled: emp.flags?.ptEnabled !== undefined ? emp.flags.ptEnabled : true,
         lwfEnabled: emp.flags?.lwfEnabled !== undefined ? emp.flags.lwfEnabled : true,
         gratuityEnabled: emp.flags?.gratuityEnabled !== undefined ? emp.flags.gratuityEnabled : true,
-        includePfInCTC: true,
-        includeGratuityInCTC: true,
+        ltaEnabled: emp.flags?.ltaEnabled !== undefined ? emp.flags.ltaEnabled : true,
+        includePfInCTC: emp.flags?.includePfInCTC !== undefined ? emp.flags.includePfInCTC : false,
+        includeGratuityInCTC: emp.flags?.includeGratuityInCTC !== undefined ? emp.flags.includeGratuityInCTC : true,
+        vpfPercent: emp.flags?.vpfPercent ?? 0,
+        insuranceAmount: emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? '',
+        employerNPS: emp.employerContributions?.nps ?? emp.flags?.employerNPS ?? '',
         basicPercent: bPct,
         hraPercent: hPct,
         overtime: { weekdayHours: 0, weekendHours: 0, holidayHours: 0, customAmount: 0 }
@@ -1836,21 +1951,34 @@ const PayrollProcessing = () => {
                   <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     
                     {/* PF Toggle */}
-                    <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
-                      <div>
-                        <div className="font-bold text-slate-800">Provident Fund (PF)</div>
-                        <div className="text-[10px] text-slate-500">
-                          {config?.pfCalculationType === 'fixed'
-                            ? `₹${config.pfAmountEmployee || 1800} fixed match`
-                            : `${Math.round(((config?.pfRate ?? 0.12) > 1 ? config.pfRate : (config?.pfRate ?? 0.12) * 100))}% match (Cap: ₹${(config?.pfCap || 15000).toLocaleString('en-IN')})`}
+                    <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-slate-800">Provident Fund (PF)</div>
+                          <div className="text-[10px] text-slate-500">
+                            {config?.pfCalculationType === 'fixed'
+                              ? `₹${config.pfAmountEmployee || 1800} fixed match`
+                              : `${Math.round(((config?.pfRate ?? 0.12) > 1 ? config.pfRate : (config?.pfRate ?? 0.12) * 100))}% match (Cap: ₹${(config?.pfCap || 15000).toLocaleString('en-IN')})`}
+                          </div>
                         </div>
+                        <input
+                          type="checkbox"
+                          checked={row.pfEnabled !== false}
+                          onChange={(e) => updateRow(empId, 'pfEnabled', e.target.checked)}
+                          className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                        />
                       </div>
-                      <input
-                        type="checkbox"
-                        checked={row.pfEnabled !== false}
-                        onChange={(e) => updateRow(empId, 'pfEnabled', e.target.checked)}
-                        className="w-4 h-4 text-blue-600 rounded cursor-pointer"
-                      />
+                      {row.pfEnabled !== false && (
+                        <label className="flex items-center justify-between pt-1.5 border-t border-slate-200/80 text-[10px] text-slate-600 cursor-pointer">
+                          <span>Include Employer PF in CTC</span>
+                          <input
+                            type="checkbox"
+                            checked={row.includePfInCTC === true}
+                            onChange={(e) => updateRow(empId, 'includePfInCTC', e.target.checked)}
+                            className="w-3.5 h-3.5 text-blue-600 rounded cursor-pointer"
+                          />
+                        </label>
+                      )}
                     </div>
 
                     {/* TDS Toggle */}
@@ -1914,38 +2042,97 @@ const PayrollProcessing = () => {
                     </div>
 
                     {/* Gratuity Toggle */}
+                    <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-slate-800">Gratuity Provision</div>
+                          <div className="text-[10px] text-slate-500">
+                            {(((config?.gratuityRate ?? 0.0481) > 1 ? config.gratuityRate : (config?.gratuityRate ?? 0.0481) * 100)).toFixed(2)}% Basic match
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={row.gratuityEnabled !== false}
+                          onChange={(e) => updateRow(empId, 'gratuityEnabled', e.target.checked)}
+                          className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                        />
+                      </div>
+                      {row.gratuityEnabled !== false && (
+                        <label className="flex items-center justify-between pt-1.5 border-t border-slate-200/80 text-[10px] text-slate-600 cursor-pointer">
+                          <span>Include Gratuity in CTC</span>
+                          <input
+                            type="checkbox"
+                            checked={row.includeGratuityInCTC !== false}
+                            onChange={(e) => updateRow(empId, 'includeGratuityInCTC', e.target.checked)}
+                            className="w-3.5 h-3.5 text-blue-600 rounded cursor-pointer"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* LTA Toggle */}
                     <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
                       <div>
-                        <div className="font-bold text-slate-800">Gratuity Provision</div>
+                        <div className="font-bold text-slate-800">Leave Travel Allowance (LTA)</div>
                         <div className="text-[10px] text-slate-500">
-                          {(((config?.gratuityRate ?? 0.0481) > 1 ? config.gratuityRate : (config?.gratuityRate ?? 0.0481) * 100)).toFixed(2)}% Basic match
+                          Cap: {Math.round((config?.ltaMaxPercent ?? 0.0833) * 10000) / 100}% Basic ({fmtMoney(Math.round((snap.masterBasic || 0) * (config?.ltaMaxPercent ?? 0.0833)))})
                         </div>
                       </div>
                       <input
                         type="checkbox"
-                        checked={row.gratuityEnabled !== false}
-                        onChange={(e) => updateRow(empId, 'gratuityEnabled', e.target.checked)}
+                        checked={row.ltaEnabled !== false}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          updateRow(empId, 'ltaEnabled', checked);
+                          updateRow(empId, 'ltaEnabled', checked);
+                        }}
                         className="w-4 h-4 text-blue-600 rounded cursor-pointer"
                       />
                     </div>
 
-                    {/* Dynamic Salary Components Config from Settings */}
+                    {/* VPF % Override */}
+                    <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col justify-between">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-bold text-slate-800">VPF % Override</span>
+                        <span className="text-[10px] text-slate-500">% of Basic</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={row.vpfPercent ?? 0}
+                          onChange={(e) => updateRow(empId, 'vpfPercent', Number(e.target.value) || 0)}
+                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right"
+                        />
+                        <span className="text-slate-500 font-bold text-xs">%</span>
+                      </div>
+                    </div>
+
+                    {/* Dynamic Salary Components Config from Settings (Earnings & Deductions) */}
                     <div className="col-span-1 sm:col-span-2 lg:col-span-4 mt-2 pt-3 border-t border-slate-200">
                       <div className="flex items-center justify-between mb-2">
                         <div className="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                           <span>Salary Components Configuration</span>
-                          <span className="text-[10px] font-normal text-slate-500 normal-case">(Derived from Settings · One component acts as CTC balance remainder)</span>
+                          <span className="text-[10px] font-normal text-slate-500 normal-case">(All Additions & Deductions · Enable/disable or override per run)</span>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                        {activeEarningComponents.map((c) => {
-                          const isRemainder = c.linkedTo === 'remainder';
+                        {activeSalaryComponents.map((c) => {
+                          const isDeduction = c.type === 'deduction';
+                          const isFlexiDed = isDeduction && Boolean(c.deductFromFlexi || c.includeInCTC);
+                          const isRemainder = !isDeduction && c.linkedTo === 'remainder';
                           const isCtcPercent = c.linkedTo === 'ctc_percent';
                           const isBasicPercent = c.linkedTo === 'basic_percent';
+                          const isLtaComp = c.id === 'lta' || (c.name && c.name.toLowerCase() === 'lta');
+                          const isInsComp = c.id === 'medical_insurance' || c.id === 'insurance' || c.id === 'insuranceAmount' || (c.name && c.name.toLowerCase().includes('insurance'));
+                          const isCompEnabled = isLtaComp
+                            ? (row.ltaEnabled !== false && row[`${c.id}Enabled`] !== false)
+                            : row[`${c.id}Enabled`] !== false;
 
                           const defaultVal = c.linkValue || (c.id === 'basic' ? Math.round(((config?.basicPercent ?? 0.5) > 1 ? config.basicPercent : (config?.basicPercent ?? 0.5) * 100)) : (c.id === 'hra' ? Math.round(((config?.hraPercent ?? 0.5) > 1 ? config.hraPercent : (config?.hraPercent ?? 0.5) * 100)) : 0));
-                          
+
                           const currentVal = row[`${c.id}Percent`] !== undefined
                             ? row[`${c.id}Percent`]
                             : (c.id === 'basic' && row.basicPercent !== undefined
@@ -1971,28 +2158,46 @@ const PayrollProcessing = () => {
                             );
                           }
 
+                          const toggleComp = (checked) => {
+                            updateRow(empId, `${c.id}Enabled`, checked);
+                            if (isLtaComp) updateRow(empId, 'ltaEnabled', checked);
+                          };
+
+                          const typeBadge = isDeduction
+                            ? (isFlexiDed ? 'Deduction (From Flexi)' : 'Deduction')
+                            : (c.includeInCTC !== false ? 'In CTC' : 'Addition');
+
                           if (isCtcPercent || isBasicPercent) {
                             return (
-                              <div key={c.id} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col justify-between">
-                                <div className="flex justify-between items-center mb-1">
-                                  <span className="font-bold text-slate-800 text-xs">{c.name}</span>
-                                  <span className="text-[10px] text-slate-500">
-                                    Default: {defaultVal}% {isCtcPercent ? 'of CTC' : 'of Basic'}
-                                  </span>
+                              <div key={c.id} className={`p-2.5 rounded-lg border flex flex-col justify-between transition-opacity ${isCompEnabled ? (isDeduction ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-slate-50/50') : 'border-slate-200 bg-slate-100/70 opacity-60'}`}>
+                                <div className="flex justify-between items-start gap-1.5 mb-1">
+                                  <div>
+                                    <div className="font-bold text-slate-800 text-xs">{c.name}</div>
+                                    <div className="text-[9px] text-slate-500">
+                                      {typeBadge} · {defaultVal}% {isCtcPercent ? 'CTC' : 'Basic'}
+                                    </div>
+                                  </div>
+                                  <input
+                                    type="checkbox"
+                                    checked={isCompEnabled}
+                                    onChange={(e) => toggleComp(e.target.checked)}
+                                    className="w-3.5 h-3.5 text-blue-600 rounded cursor-pointer mt-0.5 shrink-0"
+                                  />
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <input
                                     type="number"
                                     min="0"
                                     max="100"
-                                    value={currentVal}
+                                    disabled={!isCompEnabled}
+                                    value={isCompEnabled ? currentVal : 0}
                                     onChange={(e) => {
                                       const val = Number(e.target.value) || 0;
                                       updateRow(empId, `${c.id}Percent`, val);
                                       if (c.id === 'basic') updateRow(empId, 'basicPercent', val);
                                       if (c.id === 'hra') updateRow(empId, 'hraPercent', val);
                                     }}
-                                    className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right"
+                                    className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right disabled:bg-slate-100"
                                   />
                                   <span className="text-slate-500 font-bold text-xs">%</span>
                                 </div>
@@ -2000,26 +2205,115 @@ const PayrollProcessing = () => {
                             );
                           }
 
+                          const fixedDisplayVal = isInsComp && row.insuranceAmount !== undefined && row.insuranceAmount !== ''
+                            ? row.insuranceAmount
+                            : (row[c.id] !== undefined
+                                ? row[c.id]
+                                : (isDeduction
+                                    ? (breakdownEmployee.deductions?.[c.id] ?? (isInsComp ? (breakdownEmployee.employerContributions?.insuranceEmployer ?? breakdownEmployee.flags?.insuranceAmount ?? c.linkValue ?? '') : (c.linkValue || '')))
+                                    : (breakdownEmployee.earnings?.[c.id] ?? (c.linkValue || ''))));
+
                           return (
-                            <div key={c.id} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col justify-between">
-                              <div className="flex justify-between items-center mb-1">
-                                <span className="font-bold text-slate-800 text-xs">{c.name}</span>
-                                <span className="text-[10px] text-slate-500">Fixed Monthly</span>
+                            <div key={c.id} className={`p-2.5 rounded-lg border flex flex-col justify-between transition-opacity ${isCompEnabled ? (isDeduction ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-slate-50/50') : 'border-slate-200 bg-slate-100/70 opacity-60'}`}>
+                              <div className="flex justify-between items-start gap-1.5 mb-1">
+                                <div>
+                                  <div className="font-bold text-slate-800 text-xs">{c.name}</div>
+                                  <div className={`text-[9px] font-medium ${isDeduction ? 'text-rose-600' : 'text-slate-500'}`}>
+                                    {typeBadge} · Fixed Monthly
+                                  </div>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={isCompEnabled}
+                                  onChange={(e) => toggleComp(e.target.checked)}
+                                  className="w-3.5 h-3.5 text-blue-600 rounded cursor-pointer mt-0.5 shrink-0"
+                                />
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="text-slate-400 text-xs">₹</span>
                                 <input
                                   type="number"
                                   min="0"
+                                  disabled={!isCompEnabled}
                                   placeholder={String(c.linkValue || 0)}
-                                  value={row[c.id] !== undefined ? row[c.id] : (breakdownEmployee.earnings?.[c.id] || (c.linkValue || ''))}
-                                  onChange={(e) => updateRow(empId, c.id, e.target.value)}
-                                  className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right"
+                                  value={isCompEnabled ? fixedDisplayVal : 0}
+                                  onChange={(e) => {
+                                    updateRow(empId, c.id, e.target.value);
+                                    if (isInsComp) updateRow(empId, 'insuranceAmount', e.target.value);
+                                  }}
+                                  className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right disabled:bg-slate-100"
                                 />
                               </div>
                             </div>
                           );
                         })}
+                      </div>
+                    </div>
+
+                    {/* One-Time Pay & Additional Benefits */}
+                    <div className="col-span-1 sm:col-span-2 lg:col-span-4 mt-2 pt-3 border-t border-slate-200">
+                      <div className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-2">
+                        One-Time Pay & Additional Benefits
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                          <div className="text-[11px] font-bold text-slate-700 mb-1">Joining Bonus</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.joiningBonus ?? ''}
+                            onChange={(e) => updateRow(empId, 'joiningBonus', e.target.value)}
+                            placeholder="0"
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-right focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                          <div className="text-[11px] font-bold text-slate-700 mb-1">Incentive</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.incentive ?? ''}
+                            onChange={(e) => updateRow(empId, 'incentive', e.target.value)}
+                            placeholder="0"
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-right focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                          <div className="text-[11px] font-bold text-slate-700 mb-1">Special Bonus</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.specialBonus ?? ''}
+                            onChange={(e) => updateRow(empId, 'specialBonus', e.target.value)}
+                            placeholder="0"
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-right focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                          <div className="text-[11px] font-bold text-slate-700 mb-1">Medical Ins. (Monthly)</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.insuranceAmount ?? ''}
+                            onChange={(e) => {
+                              updateRow(empId, 'insuranceAmount', e.target.value);
+                              updateRow(empId, 'medical_insurance', e.target.value);
+                            }}
+                            placeholder="0"
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-right focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                          <div className="text-[11px] font-bold text-slate-700 mb-1">Employer NPS (Monthly)</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={row.employerNPS ?? ''}
+                            onChange={(e) => updateRow(empId, 'employerNPS', e.target.value)}
+                            placeholder="0"
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-right focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -2170,6 +2464,11 @@ const PayrollProcessing = () => {
                             onChange={(val) => updateRow(empId, 'tds', val === '' ? undefined : Number(val))}
                           />
                         )}
+                        {Object.values(snap.componentsBreakdown || {})
+                          .filter(item => item.type === 'deduction' && !item.deductFromFlexi && item.paid > 0)
+                          .map(item => (
+                            <DeductionRow key={`ded-comp-${item.id}`} label={item.name} amount={item.paid} />
+                          ))}
                         {snap.pf === 0 && snap.esi === 0 && snap.pt === 0 && snap.lwf === 0 && (!snap.tds || snap.tds === 0) && (
                           <div className="p-4 text-slate-400 text-center italic text-xs">
                             No statutory deductions applicable for this earnings tier.
