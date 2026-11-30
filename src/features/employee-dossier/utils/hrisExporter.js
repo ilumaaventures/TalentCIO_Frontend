@@ -152,9 +152,20 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
                 return true;
             };
 
+            const formatDateSafe = (val, fallback = '') => {
+                if (!val) return fallback;
+                try {
+                    const parsed = new Date(val);
+                    if (Number.isNaN(parsed.getTime())) return fallback;
+                    return format(parsed, 'dd MMM yyyy');
+                } catch {
+                    return fallback;
+                }
+            };
+
             const totalFields = fieldsToCheck.length;
             const filledFields = fieldsToCheck.filter(f => isFilled(f.val)).length;
-            const fieldsPercentage = Math.round((filledFields / totalFields) * 100);
+            const fieldsPercentage = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 0;
 
             const uploadedDocs = dossier.documents || [];
             const totalRequiredDocs = REQUIRED_DOCUMENTS.length;
@@ -326,7 +337,7 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
 
             // Map each field to its column key
             fieldsToCheck.forEach((f, idx) => {
-                const formattedVal = f.type === 'date' && f.val ? format(new Date(f.val), 'dd MMM yyyy') : (f.val || '');
+                const formattedVal = f.type === 'date' && f.val ? formatDateSafe(f.val, '') : (f.val || '');
                 if (f.notApplicable) {
                     summaryRowData[`field_${idx}`] = 'Not Applicable';
                 } else {
@@ -424,7 +435,7 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
 
             // 2. Add Candidate-specific Sheet
             let sheetName = `${dossier.user?.firstName || ''}_${dossier.user?.lastName || ''}`.trim() || 'Employee';
-            sheetName = sheetName.replace(/[\\/*?:\[\]]/g, '').substring(0, 25);
+            sheetName = sheetName.replace(/[\\/*?:[\]]/g, '').substring(0, 25);
 
             let finalSheetName = sheetName;
             let counter = 1;
@@ -474,7 +485,7 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
                     displayVal = 'Not Applicable';
                     statusText = 'Not Applicable';
                 } else {
-                    displayVal = isDate && value ? format(new Date(value), 'dd MMM yyyy') : (value || '[PENDING]');
+                    displayVal = isDate && value ? formatDateSafe(value, '[PENDING]') : (value || '[PENDING]');
                     statusText = isFilled(value) ? 'Filled' : 'Pending / Missing';
                 }
 
@@ -632,8 +643,8 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
                             edu.institution || '-',
                             edu.courseName || edu.degree || '-',
                             edu.university || '-',
-                            edu.fromDate ? format(new Date(edu.fromDate), 'dd MMM yyyy') : '-',
-                            edu.toDate ? format(new Date(edu.toDate), 'dd MMM yyyy') : '-',
+                            edu.fromDate ? formatDateSafe(edu.fromDate, '-') : '-',
+                            edu.toDate ? formatDateSafe(edu.toDate, '-') : '-',
                             edu.grade || '-'
                         ]);
                     });
@@ -662,8 +673,8 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
                         ws.addRow([
                             exp.companyName || '-',
                             exp.designation || '-',
-                            exp.startDate ? format(new Date(exp.startDate), 'dd MMM yyyy') : '-',
-                            exp.endDate ? format(new Date(exp.endDate), 'dd MMM yyyy') : '-',
+                            exp.startDate ? formatDateSafe(exp.startDate, '-') : '-',
+                            exp.endDate ? formatDateSafe(exp.endDate, '-') : '-',
                             exp.reasonForLeaving || '-',
                             exp.totalExperience || '-'
                         ]);

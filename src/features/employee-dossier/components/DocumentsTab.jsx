@@ -6,6 +6,7 @@ import {
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import Button from '@/components/ui/Button';
 import { getStoredAccessToken } from '@/features/auth/utils/authStorage';
 import {
@@ -26,6 +27,7 @@ export const DocumentsTab = ({
     canEdit,
     isCurrentUserAdmin
 }) => {
+    const { refreshProfile } = useAuth();
     // Local State
     const [uploadingDocTitle, setUploadingDocTitle] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -173,9 +175,9 @@ export const DocumentsTab = ({
             formData.append('replaceDocId', replaceDocumentContext.docId);
         }
 
+        const toastId = toast.loading(replaceDocumentContext ? 'Uploading corrected version...' : 'Uploading document...');
         try {
             setIsUploading(true);
-            const toastId = toast.loading(replaceDocumentContext ? 'Uploading corrected version...' : 'Uploading document...');
             const response = await api.post(`/dossier/${userId}/documents`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
@@ -188,9 +190,11 @@ export const DocumentsTab = ({
                 documentSubmissionStatus: response.data?.submissionStatus || prev?.documentSubmissionStatus
             }));
             fetchDossier(); // Refresh
+            if (isSelf && refreshProfile) refreshProfile();
             if (activeTab === 'history') fetchHistory(); // Refresh history if needed
             handleCancelUpload(); // Close and reset
         } catch (error) {
+            toast.dismiss(toastId);
             console.error('Upload failed', error);
             toast.error(error.response?.data?.message || 'Upload failed');
         } finally {
@@ -199,6 +203,8 @@ export const DocumentsTab = ({
     };
 
     const triggerUpload = (docTitle) => {
+        setReplaceDocumentContext(null);
+        setSelectedCategory('');
         setUploadingDocTitle(docTitle);
         setTimeout(() => {
             if (fileInputRef.current) {
@@ -227,6 +233,8 @@ export const DocumentsTab = ({
     };
 
     const triggerCategoryUpload = (categoryName, categoryType) => {
+        setReplaceDocumentContext(null);
+        setUploadingDocTitle(null);
         setSelectedCategory(categoryType);
         setTimeout(() => {
             if (fileInputRef.current) {
@@ -239,9 +247,9 @@ export const DocumentsTab = ({
     const handleDeleteDocument = async (docId) => {
         if (!window.confirm('Are you sure you want to delete this document?')) return;
 
+        const toastId = toast.loading('Deleting document...');
         try {
             setDeletingDocId(docId);
-            const toastId = toast.loading('Deleting document...');
             const response = await api.delete(`/dossier/${userId}/documents/${docId}`);
             toast.dismiss(toastId);
             toast.success('Document deleted successfully');
@@ -252,8 +260,10 @@ export const DocumentsTab = ({
                 documentSubmissionStatus: response.data?.submissionStatus || prev?.documentSubmissionStatus
             }));
             fetchDossier(); // Refresh
+            if (isSelf && refreshProfile) refreshProfile();
             if (activeTab === 'history') fetchHistory();
         } catch (error) {
+            toast.dismiss(toastId);
             console.error('Delete failed', error);
             toast.error(error.response?.data?.message || 'Failed to delete document');
         } finally {
@@ -262,12 +272,6 @@ export const DocumentsTab = ({
     };
 
     const normalizeDocumentStatus = (status) => (status === 'Pending' || !status ? 'Pending Review' : status);
-    const getActorName = (person) => {
-        if (!person) return '';
-        if (typeof person === 'string') return person;
-        return [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || person.email || '';
-    };
-    const formatAuditDateTime = (value) => (value ? format(new Date(value), 'dd MMM yyyy, hh:mm a') : '');
 
     const canVerify = isCurrentUserAdmin
         || currentUser?.permissions?.includes('dossier.verify_documents')
@@ -306,6 +310,7 @@ export const DocumentsTab = ({
                     documents: response.data.documents || prev.documents
                 }));
                 fetchDossier();
+                if (isSelf && refreshProfile) refreshProfile();
                 if (activeTab === 'history') fetchHistory();
             }
         } catch (error) {
@@ -351,6 +356,7 @@ export const DocumentsTab = ({
                     documentSubmissionStatus: response.data.submissionStatus
                 }));
                 fetchDossier();
+                if (isSelf && refreshProfile) refreshProfile();
                 if (activeTab === 'history') fetchHistory();
             }
         } catch (error) {
@@ -371,6 +377,7 @@ export const DocumentsTab = ({
                     documents: response.data.documents
                 }));
                 fetchDossier();
+                if (isSelf && refreshProfile) refreshProfile();
                 if (activeTab === 'history') fetchHistory();
             }
         } catch (error) {
@@ -391,6 +398,7 @@ export const DocumentsTab = ({
                     documents: response.data.documents
                 }));
                 fetchDossier();
+                if (isSelf && refreshProfile) refreshProfile();
                 if (activeTab === 'history') fetchHistory();
             }
         } catch (error) {
@@ -412,6 +420,7 @@ export const DocumentsTab = ({
                     documents: response.data.documents
                 }));
                 fetchDossier();
+                if (isSelf && refreshProfile) refreshProfile();
                 if (activeTab === 'history') fetchHistory();
             }
         } catch (error) {
@@ -500,8 +509,8 @@ export const DocumentsTab = ({
     };
 
     const handleDownload = async (doc) => {
+        const toastId = toast.loading('Preparing download...');
         try {
-            const toastId = toast.loading('Preparing download...');
             const response = await api.get('/dossier/proxy-pdf', {
                 params: { url: doc.url, download: true },
                 responseType: 'blob'
@@ -518,12 +527,13 @@ export const DocumentsTab = ({
             toast.dismiss(toastId);
             toast.success('Download started');
         } catch (error) {
+            toast.dismiss(toastId);
             console.error('Download Error:', error);
             toast.error('Failed to download document');
         }
     };
 
-    const DocumentActionButton = ({ icon: Icon, label, onClick, tone = 'slate', disabled = false }) => {
+    const DocumentActionButton = ({ icon, label, onClick, tone = 'slate', disabled = false }) => {
         const toneClasses = {
             slate: 'border-slate-200 text-slate-700 hover:bg-slate-50',
             blue: 'border-blue-200 text-blue-700 hover:bg-blue-50',
@@ -539,7 +549,7 @@ export const DocumentsTab = ({
                 disabled={disabled}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-semibold transition-colors ${toneClasses[tone]} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
             >
-                <Icon size={14} />
+                {icon ? React.createElement(icon, { size: 14 }) : null}
                 <span>{label}</span>
             </button>
         );
@@ -975,7 +985,7 @@ export const DocumentsTab = ({
                                     {replaceDocumentContext ? 'Upload Corrected Version' : 'Upload Now'}
                                 </Button>
                                 <Button
-                                    variants="ghost"
+                                    variant="ghost"
                                     onClick={handleCancelUpload}
                                     disabled={isUploading}
                                     className="flex-1 border border-slate-200"

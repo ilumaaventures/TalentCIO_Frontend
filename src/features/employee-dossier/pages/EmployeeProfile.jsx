@@ -16,7 +16,7 @@ import EmployeeDossier from '@/features/employee-dossier/pages/EmployeeDossier';
 import RevisedDetailsTab from '@/features/employee-dossier/components/RevisedDetailsTab';
 import SalesPerformanceTab from '@/features/employee-dossier/components/SalesPerformanceTab';
 import { restoreBinItem } from '@/features/recycle-bin/api/bin';
-import { buildMasterSalaryStructure, PT_STATE_LIST, getMonthlyPT, createDefaultSalaryData } from '@/features/payroll/utils/payroll';
+import { buildMasterSalaryStructure, PT_STATE_LIST, createDefaultSalaryData } from '@/features/payroll/utils/payroll';
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import EmploymentTypeSelect from '@/features/users-roles/components/EmploymentTypeSelect';
 import ImpersonateConfirmModal from '@/features/users-roles/components/ImpersonateConfirmModal';
@@ -115,17 +115,19 @@ const EmployeeProfile = () => {
             String(currentUser._id) === String(profile?._id || profile?.user?._id || profile?.user)
         )
     );
-    const isAuthorizedForTA = (currentUser?.roles?.includes('Admin') || currentUser?.permissions?.includes('ta.read')) && hasTA;
+    const currentUserRoles = currentUser?.roles?.map((r) => (typeof r === 'string' ? r : r?.name)) || [];
+    const isCurrentUserAdmin = currentUserRoles.some((name) => ['Admin', 'System Admin', 'Super Admin'].includes(name));
+    const isAuthorizedForTA = (isCurrentUserAdmin || currentUser?.permissions?.includes('ta.read')) && hasTA;
     const targetUser = isSelfProfile ? currentUser : (profile || null);
     const isAuthorizedForCrm = Boolean(
         hasCrm &&
         hasCrmPermission(currentUser) &&
         (targetUser ? hasCrmPermission(targetUser) : false)
     );
-    const isAuthorizedForEdit = currentUser?.roles?.includes('Admin') || currentUser?.permissions?.includes('user.update');
+    const isAuthorizedForEdit = isCurrentUserAdmin || currentUser?.permissions?.includes('user.update');
     const canViewRevisions = Boolean(
         hasDossier && (
-            currentUser?.roles?.includes('Admin') ||
+            isCurrentUserAdmin ||
             currentUser?.hasAllPermissions ||
             currentUser?.permissions?.includes('*') ||
             currentUser?.permissions?.includes('employee.revision.manage') ||
@@ -137,8 +139,6 @@ const EmployeeProfile = () => {
     );
     const isProtectedPrimaryAdmin = Boolean(profile?.isProtectedPrimaryAdmin);
     const attendanceShiftOptions = currentUser?.company?.settings?.attendance?.attendanceShifts || DEFAULT_ATTENDANCE_SHIFTS;
-
-    const currentUserRoles = currentUser?.roles?.map((r) => (typeof r === 'string' ? r : r?.name)) || [];
     const canImpersonate = !impersonation?.active && (
         Boolean(currentUser?.permissions?.includes('user.impersonate'))
         || Boolean(currentUser?.permissions?.includes('*'))
@@ -901,7 +901,7 @@ const EmployeeProfile = () => {
                                                     {profile.reportingManagers.map(manager => (
                                                         <div key={manager._id} className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-blue-50 transition-colors" onClick={() => navigate(`/users/${manager._id}`)}>
                                                             <div className="h-8 w-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs shrink-0">
-                                                                {manager.firstName.charAt(0)}
+                                                                {manager.firstName?.charAt(0) || ''}
                                                             </div>
                                                             <div className="min-w-0">
                                                                 <p className="text-sm font-semibold text-slate-800 truncate">{manager.firstName} {manager.lastName}</p>
@@ -922,7 +922,7 @@ const EmployeeProfile = () => {
                                                     {profile.directReports.map(report => (
                                                         <div key={report._id} className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-blue-50 transition-colors" onClick={() => navigate(`/users/${report._id}`)}>
                                                             <div className="h-8 w-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs shrink-0">
-                                                                {report.firstName.charAt(0)}
+                                                                {report.firstName?.charAt(0) || ''}
                                                             </div>
                                                             <div className="min-w-0">
                                                                 <p className="text-sm font-semibold text-slate-800 truncate">{report.firstName} {report.lastName}</p>

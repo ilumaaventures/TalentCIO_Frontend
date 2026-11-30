@@ -61,17 +61,43 @@ const DossierIncompleteModal = ({ open, onClose, missingSections = [], missingFi
           </button>
         </div>
 
-        {/* Simple Message */}
-        <div className="px-6 py-6">
+        {/* Missing Details Summary */}
+        <div className="px-6 py-6 space-y-4">
           <div className="rounded-2xl bg-amber-50/50 border border-amber-100 p-5 flex flex-col items-center text-center space-y-2">
             <span className="text-3xl">📋</span>
             <p className="text-sm font-semibold text-slate-800 leading-relaxed">
-              Your profile is incomplete and attach your documents.
+              Your profile is incomplete. Please complete the missing details and attach your documents.
             </p>
             <p className="text-xs text-slate-500">
               Please complete all mandatory details and upload the required documents in the EIS tab to unlock this action.
             </p>
           </div>
+
+          {missingSections.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 max-h-48 overflow-y-auto">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Missing Sections ({missingSections.length})
+              </p>
+              <div className="space-y-1.5">
+                {missingSections.map((section) => {
+                  const sectionFields = missingFields.filter((f) => f.section === section);
+                  return (
+                    <div key={section} className="text-xs text-slate-700 bg-white rounded-lg px-3 py-2 border border-slate-100">
+                      <div className="font-semibold flex items-center gap-1.5">
+                        <span>{SECTION_ICONS[section] || '•'}</span>
+                        <span>{section}</span>
+                      </div>
+                      {sectionFields.length > 0 && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {sectionFields.map((f) => f.label).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}

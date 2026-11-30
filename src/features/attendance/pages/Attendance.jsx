@@ -9,6 +9,7 @@ import AttendanceAttachmentsView from '@/features/attendance/components/Attendan
 import AttendanceCalendar from '@/features/attendance/components/AttendanceCalendar';
 import { RGDocumentTracker } from '@/features/attendance';
 import DossierIncompleteModal from '@/features/employee-dossier/components/DossierIncompleteModal';
+import CheckoutConfirmModal from '../components/CheckoutConfirmModal';
 
 import AttendanceSkeleton from '../components/AttendanceSkeleton';
 import AttendanceHeader from '../components/AttendanceHeader';
@@ -169,8 +170,11 @@ const Attendance = () => {
         loadingLocation,
         showDossierModal,
         setShowDossierModal,
+        showCheckoutConfirmModal,
+        setShowCheckoutConfirmModal,
         handleClockIn,
-        handleClockOut
+        handleClockOut,
+        confirmClockOut
     } = useAttendanceClock({
         currentUser: user,
         selectedUserId,
@@ -516,6 +520,13 @@ const Attendance = () => {
                 onClose={() => setShowDossierModal(false)}
                 missingSections={dossierMissingSections}
                 missingFields={dossierMissingFields}
+            />
+
+            <CheckoutConfirmModal
+                open={showCheckoutConfirmModal}
+                onClose={() => setShowCheckoutConfirmModal(false)}
+                onConfirm={confirmClockOut}
+                loading={loadingLocation}
             />
         </>
     );
