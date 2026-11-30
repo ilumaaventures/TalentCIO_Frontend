@@ -1336,9 +1336,8 @@ export const buildPayrollSnapshot = (employee, configInput, attendance, adjustme
   const gratuity = roundAmount(sumGratuity);
 
   const professionalTax = master.professionalTax;
-  const isLwfMonth = !month || (Number(month) % 6 === 0);
-  const lwfEmployee = isLwfMonth ? master.lwfEmployee : 0;
-  const lwfEmployer = isLwfMonth ? master.lwfEmployer : 0;
+  const lwfEmployee = master.lwfEmployee;
+  const lwfEmployer = master.lwfEmployer;
 
   const deductions = {
     pfEmployee,
