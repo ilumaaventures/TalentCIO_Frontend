@@ -343,6 +343,7 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     deductionsList.push({ name: 'ESIC Deduction', amount: bd.esi || 0 });
     deductionsList.push({ name: 'Prof Tax Deduction', amount: bd.pt || 0 });
     deductionsList.push({ name: 'Income Tax', amount: bd.tds || 0 });
+    deductionsList.push({ name: 'LWF Deduction', amount: bd.lwfEmployee || bd.lwf || 0 });
     deductionsList.push({ name: 'Advance Deduction', amount: bd.advanceDeduction || 0 });
     deductionsList.push({ name: 'Insurance Deduction', amount: bd.insuranceDeduction || 0 });
   } else {
@@ -357,6 +358,9 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
 
     const tdsVal = isTdsEnabled ? Number(rawBreakup.tds || comps?.tds || 0) : 0;
     deductionsList.push({ name: 'Income Tax', amount: tdsVal });
+
+    const lwfEmpVal = Number(rawBreakup.lwfEmployee || comps?.lwfEmployee || comps?.lwf || 0);
+    if (lwfEmpVal > 0) deductionsList.push({ name: 'LWF Deduction', amount: lwfEmpVal });
 
     const advanceVal = Number(rawBreakup.advanceDeduction || 0);
     deductionsList.push({ name: 'Advance Deduction', amount: advanceVal });

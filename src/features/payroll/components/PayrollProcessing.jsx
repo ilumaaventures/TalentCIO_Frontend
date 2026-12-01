@@ -476,7 +476,12 @@ const PayrollProcessing = () => {
     const lBonus = Number(row.loyaltyBonus) || 0;
     const inc = Number(row.incentive) || 0;
     const sBonus = Number(row.specialBonus) || 0;
-    const otherEarningsSum = (row.otherEarnings || []).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+    const activeOtherEarnings = (breakdownEmployee && (breakdownEmployee.employeeId || breakdownEmployee._id || breakdownEmployee.userId) === empId)
+      ? localEarnings
+      : (row.otherEarnings || []);
+    const otherEarningsSum = activeOtherEarnings
+      .filter(curr => curr && curr.enabled !== false)
+      .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
     const reimbursements = emp.reimbursementsTotal || (emp.reimbursements ? emp.reimbursements.reduce((acc, r) => acc + (Number(r.approved) || 0), 0) : 0);
 
     const totalEarningComponentsPaid = Object.values(componentsBreakdown)
@@ -491,25 +496,33 @@ const PayrollProcessing = () => {
     const esiRate = Number(config?.esiEmployeeRate) || 0.0075;
     const lwfEmployeeRate = Number(config?.lwfEmployee) || 15;
 
+    const isLockedRow = emp.status === 'approved' || emp.status === 'paid';
+
     // Statutory deductions strictly derived: ZERO if CTC or earnings is 0
     let pf = 0;
     if (row.pfEnabled !== false && ctc > 0 && basic > 0) {
-      if (config?.pfCalculationType === 'fixed') {
+      if (isLockedRow && (emp.deductions?.pfEmployee || emp.deductions?.pf)) {
+        pf = emp.deductions?.pfEmployee || emp.deductions?.pf;
+      } else if (config?.pfCalculationType === 'fixed') {
         pf = Number(config.pfAmountEmployee) || 1800;
       } else {
         const pfBase = Math.min(basic, pfCap);
-        pf = emp.deductions?.pfEmployee || emp.deductions?.pf || Math.round(pfBase * pfRate);
+        pf = Math.round(pfBase * pfRate);
       }
-      const vpfPct = Number(row.vpfPercent) || 0;
-      if (vpfPct > 0) {
-        pf += Math.round(basic * (vpfPct / 100));
+      if (!isLockedRow) {
+        const vpfPct = Number(row.vpfPercent) || 0;
+        if (vpfPct > 0) {
+          pf += Math.round(basic * (vpfPct / 100));
+        }
       }
     }
 
     const projectedMonthlyGross = ratio > 0 ? (totalEarnings / ratio) : totalEarnings;
     let esi = 0;
     if (row.esiEnabled !== false && ctc > 0 && totalEarnings > 0 && projectedMonthlyGross <= esiThreshold) {
-      esi = emp.deductions?.esiEmployee || emp.deductions?.esi || Math.round(totalEarnings * esiRate);
+      esi = (isLockedRow && (emp.deductions?.esiEmployee || emp.deductions?.esi))
+        ? (emp.deductions?.esiEmployee || emp.deductions?.esi)
+        : Math.round(totalEarnings * esiRate);
     }
 
     let pt = 0;
@@ -563,7 +576,10 @@ const PayrollProcessing = () => {
       totalDeductions,
       netSalary,
       isClamped,
-      ratio
+      ratio,
+      reimbursements,
+      otherEarningsSum,
+      loanDeduction
     };
   };
 
@@ -731,7 +747,7 @@ const PayrollProcessing = () => {
             },
             earnings: {
               overtime: Number(row.overtime?.customAmount) || 0,
-              otherEarnings: (row.otherEarnings || []).filter(e => e && String(e.name || '').trim() !== '')
+              otherEarnings: (row.otherEarnings || []).filter(e => e && e.enabled !== false && String(e.name || '').trim() !== '')
             },
             deductions: {
               ...(row.tds !== '' && row.tds !== undefined ? { tds: Number(row.tds) } : {}),
@@ -1353,6 +1369,15 @@ const PayrollProcessing = () => {
                 <th className="px-2 py-2 text-right">Basic</th>
                 <th className="px-2 py-2 text-right">HRA</th>
                 <th className="px-2 py-2 text-right">Allowances</th>
+                {activeEarningComponents
+                  .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
+                  .map(c => (
+                    <th key={`th-${c.id}`} className="px-2 py-2 text-right whitespace-nowrap">{c.name}</th>
+                  ))}
+                <th className="px-2 py-2 text-right whitespace-nowrap">Custom / Reimb.</th>
+                <th className="px-2 py-2 text-right">PF</th>
+                <th className="px-2 py-2 text-right">ESI</th>
+                <th className="px-2 py-2 text-right">PT</th>
                 <th className="px-2 py-2 text-right">Gratuity</th>
                 <th className="px-2 py-2 text-right">LWF</th>
                 <th className="px-2 py-2 text-right">Joining</th>
@@ -1371,14 +1396,14 @@ const PayrollProcessing = () => {
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={`skeleton-${i}`} className="animate-pulse">
-                    <td colSpan={18} className="px-3 py-3 text-center text-slate-400">
+                    <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-3 py-3 text-center text-slate-400">
                       Loading employee payroll inputs...
                     </td>
                   </tr>
                 ))
               ) : filteredSortedEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={18} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-4 py-8 text-center text-slate-400">
                     <Users className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
                     <div className="font-bold text-xs text-slate-600">No matching employees found for this period.</div>
                     <p className="text-[11px] text-slate-400 mt-0.5">Check filters or adjust month/year cycle.</p>
@@ -1534,9 +1559,38 @@ const PayrollProcessing = () => {
                         {fmtMoney(snap.allowances)}
                       </td>
 
+                      {/* Dynamic Earning Components (LTA, Medical, custom components, etc.) */}
+                      {activeEarningComponents
+                        .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
+                        .map(c => (
+                          <td key={`td-${c.id}`} className="px-2 py-1.5 text-right text-xs text-slate-700">
+                            {fmtMoney(snap.componentsBreakdown?.[c.id]?.paid || 0)}
+                          </td>
+                        ))}
+
+                      {/* Custom Earnings & Reimbursements */}
+                      <td className="px-2 py-1.5 text-right text-xs text-slate-700">
+                        {fmtMoney((snap.otherEarningsSum || 0) + (snap.reimbursements || 0))}
+                      </td>
+
+                      {/* Employee PF */}
+                      <td className="px-2 py-1.5 text-right text-xs text-rose-600 font-medium">
+                        {fmtMoney(snap.pf)}
+                      </td>
+
+                      {/* Employee ESI */}
+                      <td className="px-2 py-1.5 text-right text-xs text-rose-600">
+                        {fmtMoney(snap.esi)}
+                      </td>
+
+                      {/* Professional Tax */}
+                      <td className="px-2 py-1.5 text-right text-xs text-rose-600">
+                        {fmtMoney(snap.pt)}
+                      </td>
+
                       {/* 8. Gratuity */}
                       <td className="px-2 py-1.5 text-right text-xs text-slate-600">
-                        {fmtMoney(emp.employerContributions?.gratuity || (snap.basic > 0 ? Math.round(snap.basic * (config?.gratuityRate || 0.0481)) : 0))}
+                        {fmtMoney(snap.gratuityEmployer)}
                       </td>
 
                       {/* 9. LWF */}
@@ -2376,11 +2430,12 @@ const PayrollProcessing = () => {
                           />
                         ))}
 
-                        {/* Variable bonuses for this run */}
+                        {/* Variable bonuses & reimbursements for this run */}
                         {Number(row.joiningBonus) > 0 && <BreakdownRow label="Joining Bonus" paid={row.joiningBonus} />}
                         {Number(row.loyaltyBonus) > 0 && <BreakdownRow label="Loyalty Bonus" paid={row.loyaltyBonus} />}
                         {Number(row.incentive) > 0 && <BreakdownRow label="Incentive" paid={row.incentive} />}
                         {Number(row.specialBonus) > 0 && <BreakdownRow label="Special Bonus" paid={row.specialBonus} />}
+                        {snap.reimbursements > 0 && <BreakdownRow label="Approved Reimbursements" paid={snap.reimbursements} badge="Claim" />}
                       </div>
                     </div>
 
@@ -2390,7 +2445,7 @@ const PayrollProcessing = () => {
                         <span>Custom Run Allowances</span>
                         <button
                           type="button"
-                          onClick={() => setLocalEarnings([...localEarnings, { name: '', amount: 0 }])}
+                          onClick={() => setLocalEarnings([...localEarnings, { name: '', amount: 0, enabled: true }])}
                           className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
                         >
                           <Plus className="w-3 h-3" /> Add Earning
@@ -2400,29 +2455,45 @@ const PayrollProcessing = () => {
                         {localEarnings.length === 0 ? (
                           <div className="text-xs text-slate-400 text-center py-2">No custom earnings defined for this run.</div>
                         ) : (
-                          localEarnings.map((item, idx) => (
-                            <div key={`earn-${idx}`} className="flex gap-2 items-center">
+                          localEarnings.map((item, idx) => {
+                            const isEnabled = item.enabled !== false;
+                            return (
+                            <div key={`earn-${idx}`} className={`flex gap-2 items-center ${!isEnabled ? 'opacity-50' : ''}`}>
+                              <input
+                                type="checkbox"
+                                checked={isEnabled}
+                                onChange={(e) => {
+                                  const updated = localEarnings.map((entry, i) =>
+                                    i === idx ? { ...entry, enabled: e.target.checked } : entry
+                                  );
+                                  setLocalEarnings(updated);
+                                }}
+                                title={isEnabled ? 'Enabled for this run (uncheck to disable)' : 'Disabled for this run (check to enable)'}
+                                className="w-3.5 h-3.5 text-blue-600 rounded cursor-pointer shrink-0"
+                              />
                               <input
                                 type="text"
                                 placeholder="Allowance Name"
+                                disabled={!isEnabled}
                                 value={item.name}
                                 onChange={(e) => {
                                   const updated = [...localEarnings];
                                   updated[idx].name = e.target.value;
                                   setLocalEarnings(updated);
                                 }}
-                                className="flex-1 border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-blue-500"
+                                className={`flex-1 border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-blue-500 ${!isEnabled ? 'line-through bg-slate-50' : ''}`}
                               />
                               <input
                                 type="number"
                                 placeholder="₹"
+                                disabled={!isEnabled}
                                 value={item.amount}
                                 onChange={(e) => {
                                   const updated = [...localEarnings];
                                   updated[idx].amount = Number(e.target.value) || 0;
                                   setLocalEarnings(updated);
                                 }}
-                                className="w-24 border border-slate-300 rounded px-2 py-1 text-xs text-right font-semibold focus:outline-none focus:border-blue-500"
+                                className={`w-24 border border-slate-300 rounded px-2 py-1 text-xs text-right font-semibold focus:outline-none focus:border-blue-500 ${!isEnabled ? 'line-through bg-slate-50' : ''}`}
                               />
                               <button
                                 type="button"
@@ -2432,7 +2503,8 @@ const PayrollProcessing = () => {
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     </div>
@@ -2454,6 +2526,7 @@ const PayrollProcessing = () => {
                         {snap.esi > 0 && <DeductionRow label="ESI (Employee Contribution)" amount={snap.esi} />}
                         {snap.pt > 0 && <DeductionRow label="Professional Tax (PT)" amount={snap.pt} />}
                         {snap.lwf > 0 && <DeductionRow label="Employee LWF" amount={snap.lwf} />}
+                        {snap.loanDeduction > 0 && <DeductionRow label="Loan Deduction" amount={snap.loanDeduction} />}
                         {(snap.tds > 0 || Number(breakdownEmployee.ctcMonthly || breakdownEmployee.monthlyCTC) > 0) && (
                           <DeductionRow
                             label="Income Tax (TDS)"
@@ -2468,7 +2541,7 @@ const PayrollProcessing = () => {
                           .map(item => (
                             <DeductionRow key={`ded-comp-${item.id}`} label={item.name} amount={item.paid} />
                           ))}
-                        {snap.pf === 0 && snap.esi === 0 && snap.pt === 0 && snap.lwf === 0 && (!snap.tds || snap.tds === 0) && (
+                        {snap.pf === 0 && snap.esi === 0 && snap.pt === 0 && snap.lwf === 0 && !snap.loanDeduction && (!snap.tds || snap.tds === 0) && (
                           <div className="p-4 text-slate-400 text-center italic text-xs">
                             No statutory deductions applicable for this earnings tier.
                           </div>
