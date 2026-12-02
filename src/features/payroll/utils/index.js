@@ -98,6 +98,7 @@ export const createDefaultSalaryData = (breakup = {}, comp = {}, user = null, co
       name: item.name || '',
       amount: item.amount || 0,
       frequency: item.frequency || 'monthly',
+      payoutMonths: Array.isArray(item.payoutMonths) ? item.payoutMonths.map(Number).filter(m => m >= 1 && m <= 12) : [],
       addedInAnnualCTC: item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false,
     })),
     customDeductions: (Array.isArray(breakup.customDeductions) ? breakup.customDeductions : (Array.isArray(breakup.otherDeductions) ? breakup.otherDeductions : [])).map(item => ({
@@ -957,6 +958,17 @@ export const buildMasterSalaryStructure = (source = {}, configInput = {}) => {
   };
 };
 
+export const shouldIncludeCustomAllowanceInMonth = (item, monthNum) => {
+  if (!item) return false;
+  const freq = String(item.frequency || 'monthly').toLowerCase();
+  if (!freq || freq === 'monthly') return true;
+  const payoutMonths = Array.isArray(item.payoutMonths)
+    ? item.payoutMonths.map(Number).filter(m => m >= 1 && m <= 12)
+    : (item.payoutMonth ? [Number(item.payoutMonth)] : []);
+  if (payoutMonths.length === 0) return false;
+  return payoutMonths.includes(Number(monthNum));
+};
+
 export const buildPayrollSnapshot = (employee, configInput, attendance, adjustments = {}, monthNum, yearNum) => {
   const config = normalizePayrollConfig(configInput);
   const year = Number(yearNum) || Number(attendance?.year) || Number(adjustments?.year) || new Date().getFullYear();
@@ -1201,7 +1213,7 @@ export const buildPayrollSnapshot = (employee, configInput, attendance, adjustme
     for (let d = 0; d < totalDaysInMonth; d++) {
       const list = dailyOtherAllowances[d] || [];
       for (const item of list) {
-        if (item.name) {
+        if (item.name && shouldIncludeCustomAllowanceInMonth(item, month)) {
           otherEarningsMap[item.name] = (otherEarningsMap[item.name] || 0) + (Number(item.amount) || 0) * dayProrate[d] / totalDaysInMonth;
         }
       }
