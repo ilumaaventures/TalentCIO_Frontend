@@ -32,7 +32,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { fmtMoney } from '@/features/payroll/utils/payroll';
+import { fmtMoney, shouldIncludeCustomAllowanceInMonth } from '@/features/payroll/utils/payroll';
 import { getMonthlyPT } from '../utils/statutoryEngine';
 import PayslipModal from './PayslipModal';
 
@@ -2420,7 +2420,7 @@ const PayrollProcessing = () => {
                         })}
 
                         {/* Any additional employee custom allowances from database */}
-                        {Array.isArray(breakdownEmployee.salaryStructure?.customAllowances) && breakdownEmployee.salaryStructure.customAllowances.map((ca, idx) => (
+                        {Array.isArray(breakdownEmployee.salaryStructure?.customAllowances) && breakdownEmployee.salaryStructure.customAllowances.filter(ca => shouldIncludeCustomAllowanceInMonth(ca, month)).map((ca, idx) => (
                           <BreakdownRow
                             key={`ca-${idx}`}
                             label={ca.name}

@@ -88,6 +88,7 @@ const LoadingSkeleton = () => (
 // ─── Shift & Attendance Tile ───────────────────────────────────────────────────
 
 const AttendanceTile = () => {
+    const { user } = useAuth();
     const [today, setToday] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
@@ -119,8 +120,12 @@ const AttendanceTile = () => {
             try {
                 const payload = { location: loc };
                 const res = await api.post('/attendance/clock-in', payload);
-                setToday(res.data?.attendance || res.data);
-                toast.success('Checked in successfully.');
+                const updated = res.data?.attendance || res.data;
+                setToday(updated);
+                const presentOnly = (updated?.attendanceMode
+                    || user?.attendanceMode
+                    || user?.company?.settings?.attendance?.defaultAttendanceMode) === 'present_only';
+                toast.success(presentOnly ? 'Present marked for today.' : 'Checked in successfully.');
                 fetchToday();
             } catch (err) {
                 toast.error(err.response?.data?.message || 'Failed to check in');
@@ -195,9 +200,16 @@ const AttendanceTile = () => {
         );
     };
 
-    const isClockedIn  = today?.clockIn && !today?.clockOut;
-    const isClockedOut = today?.clockIn && today?.clockOut;
-    const isNotStarted = !today?.clockIn;
+    const activeAttendanceMode = today?.attendanceMode
+        || user?.attendanceMode
+        || user?.company?.settings?.attendance?.defaultAttendanceMode
+        || 'clock_in_out';
+    const isPresentOnlyMode = activeAttendanceMode === 'present_only';
+    const isMarkedPresent = isPresentOnlyMode && (today?.status === 'PRESENT' || Boolean(today?.clockIn));
+    const isClockedIn  = !isPresentOnlyMode && Boolean(today?.clockIn && !today?.clockOut);
+    const isClockedOut = !isPresentOnlyMode && Boolean(today?.clockIn && today?.clockOut);
+    const isNotStarted = isPresentOnlyMode ? !isMarkedPresent : !today?.clockIn;
+    const isActiveState = isPresentOnlyMode ? isMarkedPresent : isClockedIn;
 
     return (
         <PremiumCard>
@@ -223,7 +235,7 @@ const AttendanceTile = () => {
                         </div>
                         <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold border ${
-                                isClockedIn
+                                isActiveState
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : isClockedOut
                                     ? 'bg-purple-50 text-purple-700 border-purple-200'
@@ -232,27 +244,31 @@ const AttendanceTile = () => {
                         >
                             <span
                                 className={`h-1.5 w-1.5 rounded-full ${
-                                    isClockedIn ? 'bg-emerald-500 animate-pulse' : isClockedOut ? 'bg-purple-500' : 'bg-rose-400'
+                                    isActiveState ? 'bg-emerald-500 animate-pulse' : isClockedOut ? 'bg-purple-500' : 'bg-rose-400'
                                 }`}
                             />
-                            {isClockedIn ? 'Clocked In' : isClockedOut ? 'Completed' : 'Not Clocked In'}
+                            {isPresentOnlyMode
+                                ? (isMarkedPresent ? 'Present Marked' : 'Not Marked')
+                                : (isClockedIn ? 'Clocked In' : isClockedOut ? 'Completed' : 'Not Clocked In')}
                         </span>
                     </div>
 
                     {/* Punch Times Metrics */}
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className={`grid gap-1.5 ${isPresentOnlyMode ? 'grid-cols-1' : 'grid-cols-2'}`}>
                         <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-1.5 text-center">
                             <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 block">Check In</span>
                             <span className="text-xs font-bold text-slate-800 mt-0.5 block">
                                 {today?.clockIn ? format(new Date(today.clockIn), 'hh:mm a') : '—'}
                             </span>
                         </div>
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-1.5 text-center">
-                            <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 block">Check Out</span>
-                            <span className="text-xs font-bold text-slate-800 mt-0.5 block">
-                                {today?.clockOut ? format(new Date(today.clockOut), 'hh:mm a') : isClockedIn ? 'Active' : '—'}
-                            </span>
-                        </div>
+                        {!isPresentOnlyMode && (
+                            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-1.5 text-center">
+                                <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 block">Check Out</span>
+                                <span className="text-xs font-bold text-slate-800 mt-0.5 block">
+                                    {today?.clockOut ? format(new Date(today.clockOut), 'hh:mm a') : isClockedIn ? 'Active' : '—'}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Action button */}
@@ -265,8 +281,15 @@ const AttendanceTile = () => {
                                 className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-2 text-xs font-bold text-white shadow-xs hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 transition-all cursor-pointer"
                             >
                                 {actionLoading ? <Loader size={12} className="animate-spin" /> : <Clock size={12} />}
-                                Check In Now
+                                {isPresentOnlyMode ? 'Check In' : 'Check In Now'}
                             </button>
+                        )}
+
+                        {isPresentOnlyMode && isMarkedPresent && (
+                            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 py-2 text-xs font-bold text-emerald-700">
+                                <CheckCircle2 size={13} className="text-emerald-600" />
+                                Present marked for today
+                            </div>
                         )}
 
                         {isClockedIn && (
