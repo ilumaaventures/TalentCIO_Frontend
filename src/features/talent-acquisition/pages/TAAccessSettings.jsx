@@ -853,7 +853,14 @@ const TAAccessSettings = () => {
                                                 : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                                         }`}
                                     >
-                                        <p className="font-semibold text-slate-800">{request.title}</p>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="font-semibold text-slate-800">{request.title}</p>
+                                            {request.isShared ? (
+                                                <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                                                    Shared
+                                                </span>
+                                            ) : null}
+                                        </div>
                                         <p className="mt-1 text-xs text-slate-500">{request.requestId} • {request.client || 'No client'}</p>
                                         <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500">
                                             <span>{(request.assignedUsers || []).length} assigned</span>
@@ -887,8 +894,14 @@ const TAAccessSettings = () => {
                             <div className="space-y-6">
                                 <div className="grid gap-4 md:grid-cols-2">
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Hiring Manager</p>
-                                        <p className="mt-2 text-sm font-semibold text-slate-800">{formatUserName(selectedRequest.ownership?.hiringManager)}</p>
+                                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                            {selectedRequest.isShared ? 'Share Mode' : 'Hiring Manager'}
+                                        </p>
+                                        <p className="mt-2 text-sm font-semibold text-slate-800">
+                                            {selectedRequest.isShared
+                                                ? `Shared (${selectedRequest.accessLevel === 'view_only' ? 'View Only' : 'Full Access'})`
+                                                : formatUserName(selectedRequest.ownership?.hiringManager)}
+                                        </p>
                                     </div>
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Candidate Coverage</p>

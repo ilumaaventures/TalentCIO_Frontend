@@ -242,11 +242,11 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.bulk_transfer')
         || user?.permissions?.includes('ta.candidate.transfer');
-    const canMassMail = isAdmin
+    const canMassMail = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('ta.candidate.manage.assigned')
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.mass_mail')
-        || user?.permissions?.includes('ta.edit');
+        || user?.permissions?.includes('ta.edit'));
     const canBulkTransfer = canTransferCandidates;
     const canManageTemplates = isAdmin
         || user?.permissions?.includes('ta.manage')
