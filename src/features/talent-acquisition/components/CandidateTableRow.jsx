@@ -550,7 +550,7 @@ const CandidateTableRow = ({
                             </button>
                         )}
 
-                        {activePhase === 2 && (
+                        {(Number(activePhase) === 1 || Number(activePhase) === 2) && (
                             <button
                                 onClick={() => {
                                     const reqId = candidate.hiringRequestId?._id || candidate.hiringRequestId || 'all';
@@ -562,7 +562,7 @@ const CandidateTableRow = ({
                                 className="w-full flex items-center gap-2 px-4 py-2 text-sm text-indigo-700 hover:bg-indigo-50 transition-colors text-left font-semibold"
                             >
                                 <Share2 size={16} className="text-indigo-600" />
-                                Share with Client
+                                Share Profiles
                             </button>
                         )}
 

@@ -324,13 +324,13 @@ const CandidateHeaderToolbar = ({
                                     </span>
                                 </button>
                             )}
-                            {Number(activePhase) === 2 && !isLegacyView && (
+                            {(Number(activePhase) === 1 || Number(activePhase) === 2) && !isLegacyView && (
                                 <button
                                     type="button"
                                     onClick={() => {
                                         setShowToolbarMenu(false);
                                         if (!selectedCandidateIds || selectedCandidateIds.length === 0) {
-                                            toast.error('Please select at least one Phase 2 candidate to share with client');
+                                            toast.error('Please select at least one candidate to share profiles');
                                             return;
                                         }
                                         const targetCandidateId = selectedCandidateIds[0];
@@ -340,14 +340,14 @@ const CandidateHeaderToolbar = ({
                                         });
                                     }}
                                     className={toolbarMenuItemClass}
-                                    title={selectedCandidateIds.length === 0 ? "Select candidate(s) to share with client" : "Share candidate details with client"}
+                                    title={selectedCandidateIds.length === 0 ? "Select candidate(s) to share profiles" : "Share candidate profiles with client"}
                                 >
                                     <span className="flex items-center gap-3">
                                         <span className="rounded-lg bg-teal-50 p-2 text-teal-600">
                                             <Share2 size={15} />
                                         </span>
                                         <span className="flex flex-col text-left">
-                                            <span className="text-sm font-semibold text-slate-800">Share with Client</span>
+                                            <span className="text-sm font-semibold text-slate-800">Share Profiles</span>
                                             <span className="text-[11px] text-slate-500">Send mail to client</span>
                                         </span>
                                     </span>

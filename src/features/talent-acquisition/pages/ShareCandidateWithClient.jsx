@@ -25,7 +25,11 @@ import {
     Users,
     Table,
     FileSpreadsheet,
-    Download
+    Download,
+    Plus,
+    Trash2,
+    RotateCcw,
+    GripVertical
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
@@ -46,21 +50,6 @@ const formatFileSize = (bytes) => {
 
 // Simple email validator
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
-
-// Check if candidate is in Phase 2
-const isCandidateInPhase2 = (cand) => {
-    if (!cand) return false;
-    if (Number(cand.currentPhaseOrder) === 2) return true;
-    if (cand.profileShared === true || cand.isProfileShared === true || cand.profileSharedAt) return true;
-    if (cand.decision === 'Shortlisted' || cand.decision === 'Profile Shared' || cand.decision === 'Selected') return true;
-    if ((cand.phase2Decision && cand.phase2Decision !== 'None') ||
-        (cand.phase2InterviewStatus && cand.phase2InterviewStatus !== 'None') ||
-        Boolean(cand.phase2InterviewerFeedback)) return true;
-    if (Array.isArray(cand.interviewRounds) && cand.interviewRounds.some(r => Number(r.phaseOrder || r.phase || r.roundNumber) === 2)) return true;
-    const isDropped = ['Rejected', 'Did Not Turn Up', 'Left in between'].includes(cand.decision);
-    if (isDropped) return false;
-    return false;
-};
 
 // Available candidate field columns definition
 const AVAILABLE_COLUMNS = [
@@ -186,6 +175,11 @@ const ShareCandidateWithClient = () => {
         });
         return initial;
     });
+    const [columns, setColumns] = useState(() => AVAILABLE_COLUMNS);
+    const [newColumnLabel, setNewColumnLabel] = useState('');
+    const [editedCellValues, setEditedCellValues] = useState({});
+    const [draggedColumnKey, setDraggedColumnKey] = useState(null);
+    const [dragOverColumnKey, setDragOverColumnKey] = useState(null);
 
     // UI View mode: 'edit' or 'preview'
     const [viewMode, setViewMode] = useState('edit');
@@ -332,20 +326,10 @@ const ShareCandidateWithClient = () => {
         };
     }, [targetCandidateIds.join(','), hiringRequestId]);
 
-    // Check Phase 2 gating: at least one candidate must be Phase 2
-    const phase2Candidates = useMemo(() => {
-        return candidates.filter(isCandidateInPhase2);
-    }, [candidates]);
-
-    const hasAnyPhase2 = useMemo(() => {
-        if (candidates.length === 0) return true; // still loading
-        return phase2Candidates.length > 0;
-    }, [candidates, phase2Candidates]);
-
-    // Active selected columns list for Excel table
+    // Active selected columns list for Excel table (in user-ordered sequence)
     const selectedColumnsList = useMemo(() => {
-        return AVAILABLE_COLUMNS.filter(col => selectedColumnsMap[col.key]);
-    }, [selectedColumnsMap]);
+        return columns.filter(col => selectedColumnsMap[col.key]);
+    }, [columns, selectedColumnsMap]);
 
     // Toggle Column selection
     const toggleColumn = (key) => {
@@ -358,20 +342,164 @@ const ShareCandidateWithClient = () => {
     // Select All Columns
     const selectAllColumns = () => {
         const next = {};
-        AVAILABLE_COLUMNS.forEach(c => {
+        columns.forEach(c => {
             next[c.key] = true;
         });
         setSelectedColumnsMap(next);
     };
 
-    // Deselect All Columns (keeps Candidate Name selected)
+    // Reset selection & order to defaults (keeps custom columns at the end, off)
     const resetToDefaults = () => {
+        const customCols = columns.filter((col) => col.isCustom);
+        const resetOrder = [...AVAILABLE_COLUMNS, ...customCols];
         const next = {};
-        AVAILABLE_COLUMNS.forEach(c => {
-            next[c.key] = c.isDefault;
+        resetOrder.forEach(c => {
+            next[c.key] = Boolean(c.isDefault);
         });
+        setColumns(resetOrder);
         setSelectedColumnsMap(next);
     };
+
+    const reorderColumn = (sourceKey, targetKey) => {
+        if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+        setColumns((prev) => {
+            const fromIndex = prev.findIndex((col) => col.key === sourceKey);
+            const toIndex = prev.findIndex((col) => col.key === targetKey);
+            if (fromIndex === -1 || toIndex === -1) return prev;
+            const next = [...prev];
+            const [moved] = next.splice(fromIndex, 1);
+            next.splice(toIndex, 0, moved);
+            return next;
+        });
+    };
+
+    const getColumnDragProps = (colKey) => ({
+        draggable: true,
+        onDragStart: (e) => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', colKey);
+            setDraggedColumnKey(colKey);
+        },
+        onDragOver: (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (dragOverColumnKey !== colKey) {
+                setDragOverColumnKey(colKey);
+            }
+        },
+        onDragLeave: () => {
+            if (dragOverColumnKey === colKey) {
+                setDragOverColumnKey(null);
+            }
+        },
+        onDrop: (e) => {
+            e.preventDefault();
+            const sourceKey = draggedColumnKey || e.dataTransfer.getData('text/plain');
+            reorderColumn(sourceKey, colKey);
+            setDraggedColumnKey(null);
+            setDragOverColumnKey(null);
+        },
+        onDragEnd: () => {
+            setDraggedColumnKey(null);
+            setDragOverColumnKey(null);
+        }
+    });
+
+    const handleAddCustomColumn = () => {
+        const label = newColumnLabel.trim();
+        if (!label) {
+            toast.error('Please enter a column name');
+            return;
+        }
+
+        const existing = columns.find(
+            (col) => col.label.trim().toLowerCase() === label.toLowerCase()
+        );
+        if (existing) {
+            setSelectedColumnsMap((prev) => ({ ...prev, [existing.key]: true }));
+            setNewColumnLabel('');
+            toast.success(`"${existing.label}" is already available and has been enabled`);
+            return;
+        }
+
+        const slug = label
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'column';
+        const key = `custom_${slug}_${Date.now()}`;
+        const newCol = { key, label, isDefault: false, isCustom: true };
+
+        setColumns((prev) => {
+            let insertAt = -1;
+            prev.forEach((col, index) => {
+                if (selectedColumnsMap[col.key]) {
+                    insertAt = index;
+                }
+            });
+            const next = [...prev];
+            next.splice(insertAt + 1, 0, newCol);
+            return next;
+        });
+        setSelectedColumnsMap((prev) => ({ ...prev, [key]: true }));
+        setNewColumnLabel('');
+    };
+
+    const handleRemoveCustomColumn = (key) => {
+        setColumns((prev) => prev.filter((col) => col.key !== key));
+        setSelectedColumnsMap((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+        setEditedCellValues((prev) => {
+            const next = {};
+            Object.entries(prev).forEach(([candId, fields]) => {
+                if (fields && Object.prototype.hasOwnProperty.call(fields, key)) {
+                    const rest = { ...fields };
+                    delete rest[key];
+                    if (Object.keys(rest).length > 0) {
+                        next[candId] = rest;
+                    }
+                } else if (fields) {
+                    next[candId] = fields;
+                }
+            });
+            return next;
+        });
+    };
+
+    const getCellInputValue = (cand, colKey) => {
+        const candEdits = editedCellValues[cand._id];
+        if (candEdits && Object.prototype.hasOwnProperty.call(candEdits, colKey)) {
+            return candEdits[colKey];
+        }
+        const formatted = formatCandidateCellValue(cand, colKey);
+        return formatted === '—' ? '' : formatted;
+    };
+
+    const getCellDisplayValue = (cand, colKey) => {
+        const candEdits = editedCellValues[cand._id];
+        if (candEdits && Object.prototype.hasOwnProperty.call(candEdits, colKey)) {
+            const val = String(candEdits[colKey] ?? '').trim();
+            return val || '—';
+        }
+        return formatCandidateCellValue(cand, colKey);
+    };
+
+    const handleCellChange = (candidateId, colKey, value) => {
+        setEditedCellValues((prev) => ({
+            ...prev,
+            [candidateId]: {
+                ...(prev[candidateId] || {}),
+                [colKey]: value
+            }
+        }));
+    };
+
+    const hasEditedCells = useMemo(
+        () => Object.values(editedCellValues).some((fields) => fields && Object.keys(fields).length > 0),
+        [editedCellValues]
+    );
 
     // File Attachments calculation
     const totalRawAttachmentBytes = useMemo(() => {
@@ -498,10 +626,9 @@ const ShareCandidateWithClient = () => {
             selectedColumnsList.length > 0 &&
             candidates.length > 0 &&
             !isAttachmentLimitExceeded &&
-            !isSending &&
-            hasAnyPhase2
+            !isSending
         );
-    }, [isValidToEmail, subject, selectedColumnsList, candidates, isAttachmentLimitExceeded, isSending, hasAnyPhase2]);
+    }, [isValidToEmail, subject, selectedColumnsList, candidates, isAttachmentLimitExceeded, isSending]);
 
     // Send Email to Client
     const handleSendEmail = async () => {
@@ -510,8 +637,7 @@ const ShareCandidateWithClient = () => {
         try {
             setIsSending(true);
 
-            const activeCandidates = phase2Candidates.length > 0 ? phase2Candidates : candidates;
-            const targetIds = activeCandidates.map(c => c._id);
+            const targetIds = candidates.map(c => c._id);
 
             const formData = new FormData();
             formData.append('to', toEmail.trim());
@@ -522,6 +648,7 @@ const ShareCandidateWithClient = () => {
             formData.append('emailBodyOutro', bodyOutro);
             formData.append('emailAccountId', selectedEmailAccountId);
             formData.append('selectedFields', JSON.stringify(selectedColumnsList));
+            formData.append('cellOverrides', JSON.stringify(editedCellValues));
             formData.append('candidateIds', JSON.stringify(targetIds));
 
             // Attach files
@@ -582,33 +709,7 @@ const ShareCandidateWithClient = () => {
         );
     }
 
-    // Phase 2 Gating Alert
-    if (!hasAnyPhase2) {
-        return (
-            <div className="p-8 max-w-3xl mx-auto mt-8">
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-8 text-center space-y-4 shadow-sm">
-                    <AlertTriangle className="size-14 text-amber-600 mx-auto" />
-                    <h2 className="text-xl font-extrabold text-amber-900">
-                        Phase 2 Candidate Sharing Only
-                    </h2>
-                    <p className="text-sm text-amber-800 max-w-xl mx-auto">
-                        The <strong>"Share with Client"</strong> feature is exclusively reserved for candidates who have progressed to <strong>Phase 2 (Client Evaluation / Interview)</strong>.
-                    </p>
-                    <div className="pt-2">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-semibold hover:bg-slate-800 transition shadow-sm"
-                        >
-                            <ArrowLeft size={16} />
-                            Go Back
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    const displayCandidates = phase2Candidates.length > 0 ? phase2Candidates : candidates;
+    const displayCandidates = candidates;
 
     return (
         <div className="min-h-screen bg-slate-50/70 pb-24">
@@ -626,7 +727,7 @@ const ShareCandidateWithClient = () => {
                         <div>
                             <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-100 text-purple-700 uppercase tracking-wider">
-                                    Phase 2 Client Share
+                                    Client Profile Share
                                 </span>
                                 <span className="text-xs text-slate-400">•</span>
                                 <span className="text-xs font-semibold text-slate-500">
@@ -634,7 +735,7 @@ const ShareCandidateWithClient = () => {
                                 </span>
                             </div>
                             <h1 className="text-lg font-bold text-slate-900 leading-tight flex items-center gap-2">
-                                <span>Share Candidates with Client</span>
+                                <span>Share Profiles</span>
                                 <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold">
                                     {displayCandidates.length} Selected
                                 </span>
@@ -832,7 +933,7 @@ const ShareCandidateWithClient = () => {
                                                     {idx + 1}
                                                 </td>
                                                 {selectedColumnsList.map(col => {
-                                                    const cellVal = formatCandidateCellValue(cand, col.key);
+                                                    const cellVal = getCellDisplayValue(cand, col.key);
                                                     const isName = col.key === 'candidateName';
                                                     return (
                                                         <td
@@ -888,12 +989,37 @@ const ShareCandidateWithClient = () => {
                                             Excel Table Columns
                                         </h3>
                                         <p className="text-xs text-slate-500 mt-0.5">
-                                            Choose columns to include in the Excel table
+                                            Check to include and drag to reorder columns
                                         </p>
                                     </div>
                                     <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-extrabold text-[11px] border border-blue-200">
-                                        {selectedColumnsList.length} of {AVAILABLE_COLUMNS.length}
+                                        {selectedColumnsList.length} of {columns.length}
                                     </span>
+                                </div>
+
+                                {/* Add custom column */}
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="text"
+                                        value={newColumnLabel}
+                                        onChange={(e) => setNewColumnLabel(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleAddCustomColumn();
+                                            }
+                                        }}
+                                        placeholder="Add custom column (e.g. Remarks)"
+                                        className="flex-1 min-w-0 px-3 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleAddCustomColumn}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs transition shrink-0"
+                                    >
+                                        <Plus size={13} />
+                                        Add
+                                    </button>
                                 </div>
 
                                 {/* Quick selection toolbar */}
@@ -915,44 +1041,82 @@ const ShareCandidateWithClient = () => {
                                         </button>
                                     </div>
                                     <span className="text-[11px] text-slate-400 font-medium">
-                                        Check to include
+                                        Drag handle to reorder
                                     </span>
                                 </div>
 
                                 {/* Field Selection List Table */}
                                 <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[580px] overflow-y-auto divide-y divide-slate-100">
-                                    {AVAILABLE_COLUMNS.map((col) => {
+                                    {columns.map((col) => {
                                         const isChecked = Boolean(selectedColumnsMap[col.key]);
+                                        const isDragging = draggedColumnKey === col.key;
+                                        const isDragOver = dragOverColumnKey === col.key && draggedColumnKey !== col.key;
                                         return (
                                             <div
                                                 key={col.key}
+                                                {...getColumnDragProps(col.key)}
                                                 onClick={() => toggleColumn(col.key)}
-                                                className={`p-3 flex items-center justify-between gap-3 cursor-pointer transition-colors ${isChecked ? 'bg-blue-50/40 hover:bg-blue-50/70' : 'bg-white hover:bg-slate-50'}`}
+                                                className={`p-3 flex items-center justify-between gap-3 cursor-pointer select-none transition-all ${
+                                                    isDragging
+                                                        ? 'opacity-45 bg-blue-50/70'
+                                                        : isDragOver
+                                                            ? 'bg-blue-50/80 ring-2 ring-inset ring-blue-400'
+                                                            : isChecked
+                                                                ? 'bg-blue-50/40 hover:bg-blue-50/70'
+                                                                : 'bg-white hover:bg-slate-50'
+                                                }`}
                                             >
-                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span
+                                                        className="text-slate-300 hover:text-slate-600 cursor-grab active:cursor-grabbing shrink-0"
+                                                        title="Drag to reorder column"
+                                                    >
+                                                        <GripVertical size={15} />
+                                                    </span>
                                                     <input
                                                         type="checkbox"
                                                         checked={isChecked}
+                                                        draggable={false}
                                                         onChange={() => { }}
-                                                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
                                                     />
                                                     <div className="min-w-0">
                                                         <div className="flex items-center gap-1.5">
-                                                            <span className="text-xs font-bold text-slate-800">
+                                                            <span className="text-xs font-bold text-slate-800 truncate">
                                                                 {col.label}
                                                             </span>
                                                             {col.isDefault && (
-                                                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
                                                                     Default
+                                                                </span>
+                                                            )}
+                                                            {col.isCustom && (
+                                                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">
+                                                                    Custom
                                                                 </span>
                                                             )}
                                                         </div>
                                                     </div>
                                                 </div>
 
-                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0 ${isChecked ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 bg-slate-100'}`}>
-                                                    {isChecked ? 'Column On' : 'Off'}
-                                                </span>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${isChecked ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 bg-slate-100'}`}>
+                                                        {isChecked ? 'Column On' : 'Off'}
+                                                    </span>
+                                                    {col.isCustom && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleRemoveCustomColumn(col.key);
+                                                            }}
+                                                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition"
+                                                            title="Remove custom column"
+                                                        >
+                                                            <Trash2 size={13} />
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                         );
                                     })}
@@ -1074,14 +1238,26 @@ const ShareCandidateWithClient = () => {
 
                                     {/* Excel Table Live Preview Box */}
                                     <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                                                 <Table size={14} className="text-blue-600" />
                                                 Live Table Preview ({displayCandidates.length} candidates, {selectedColumnsList.length} columns)
                                             </label>
-                                            <span className="text-[11px] text-slate-400">
-                                                Excel-style grid format
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                {hasEditedCells && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditedCellValues({})}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 transition"
+                                                    >
+                                                        <RotateCcw size={11} />
+                                                        Reset Edits
+                                                    </button>
+                                                )}
+                                                <span className="text-[11px] text-slate-400">
+                                                    Click cell to edit • Drag header to reorder
+                                                </span>
+                                            </div>
                                         </div>
 
                                         <div className="overflow-x-auto border border-slate-300 rounded-xl max-h-72 shadow-2xs">
@@ -1091,14 +1267,29 @@ const ShareCandidateWithClient = () => {
                                                         <th className="py-2.5 px-3 font-bold text-slate-700 border-r border-slate-300 text-center w-10">
                                                             #
                                                         </th>
-                                                        {selectedColumnsList.map(col => (
-                                                            <th
-                                                                key={col.key}
-                                                                className="py-2.5 px-3.5 font-bold text-slate-800 border-r border-slate-300 last:border-r-0 whitespace-nowrap bg-slate-100"
-                                                            >
-                                                                {col.label}
-                                                            </th>
-                                                        ))}
+                                                        {selectedColumnsList.map(col => {
+                                                            const isDragging = draggedColumnKey === col.key;
+                                                            const isDragOver = dragOverColumnKey === col.key && draggedColumnKey !== col.key;
+                                                            return (
+                                                                <th
+                                                                    key={col.key}
+                                                                    {...getColumnDragProps(col.key)}
+                                                                    className={`py-2.5 px-3 font-bold text-slate-800 border-r border-slate-300 last:border-r-0 whitespace-nowrap select-none cursor-grab active:cursor-grabbing transition ${
+                                                                        isDragging
+                                                                            ? 'opacity-45 bg-blue-100'
+                                                                            : isDragOver
+                                                                                ? 'bg-blue-100 ring-2 ring-inset ring-blue-500'
+                                                                                : 'bg-slate-100 hover:bg-slate-200/70'
+                                                                    }`}
+                                                                    title="Drag column header to reorder"
+                                                                >
+                                                                    <span className="inline-flex items-center gap-1.5">
+                                                                        <GripVertical size={12} className="text-slate-400 shrink-0" />
+                                                                        <span>{col.label}</span>
+                                                                    </span>
+                                                                </th>
+                                                            );
+                                                        })}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-200">
@@ -1107,14 +1298,27 @@ const ShareCandidateWithClient = () => {
                                                             <td className="py-2 px-3 text-center font-bold text-slate-500 border-r border-slate-200">
                                                                 {idx + 1}
                                                             </td>
-                                                            {selectedColumnsList.map(col => (
-                                                                <td
-                                                                    key={col.key}
-                                                                    className={`py-2 px-3.5 border-r border-slate-200 last:border-r-0 whitespace-nowrap ${col.key === 'candidateName' ? 'font-bold text-slate-900' : 'text-slate-700'}`}
-                                                                >
-                                                                    {formatCandidateCellValue(cand, col.key)}
-                                                                </td>
-                                                            ))}
+                                                            {selectedColumnsList.map(col => {
+                                                                const isName = col.key === 'candidateName';
+                                                                const isEdited = Boolean(
+                                                                    editedCellValues[cand._id]
+                                                                    && Object.prototype.hasOwnProperty.call(editedCellValues[cand._id], col.key)
+                                                                );
+                                                                return (
+                                                                    <td
+                                                                        key={col.key}
+                                                                        className={`p-0 border-r border-slate-200 last:border-r-0 min-w-[140px] ${isEdited ? 'bg-blue-50/40' : ''}`}
+                                                                    >
+                                                                        <input
+                                                                            type="text"
+                                                                            value={getCellInputValue(cand, col.key)}
+                                                                            onChange={(e) => handleCellChange(cand._id, col.key, e.target.value)}
+                                                                            placeholder="—"
+                                                                            className={`w-full px-3 py-2 bg-transparent text-xs outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-blue-500 transition ${isName ? 'font-bold text-slate-900' : 'text-slate-700'}`}
+                                                                        />
+                                                                    </td>
+                                                                );
+                                                            })}
                                                         </tr>
                                                     ))}
                                                 </tbody>
