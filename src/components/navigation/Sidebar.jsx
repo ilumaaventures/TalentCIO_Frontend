@@ -233,6 +233,15 @@ const Sidebar = ({ isOpen, onClose }) => {
     || user?.permissions?.includes('ta.config.view')
     || user?.permissions?.includes('ta.config.edit')
     || user?.permissions?.includes('*');
+  const canManagePulledCalledBy = canViewTAConfig
+    || user?.permissions?.includes('ta.requisition.create')
+    || user?.permissions?.includes('ta.requisition.update')
+    || user?.permissions?.includes('ta.requisition.manage.assigned')
+    || user?.permissions?.includes('ta.requisition.manage.all')
+    || user?.permissions?.includes('ta.candidate.manage.assigned')
+    || user?.permissions?.includes('ta.candidate.manage.all')
+    || user?.permissions?.includes('ta.create')
+    || user?.permissions?.includes('ta.edit');
   const showDashboard = isAdmin
     || user?.hasAllPermissions
     || user?.permissions?.includes('dashboard.view')
@@ -374,10 +383,10 @@ const Sidebar = ({ isOpen, onClose }) => {
       isActive: location.pathname === '/ta/analysis'
     },
     {
-      label: 'Workflow Settings',
-      to: '/ta/workflows',
+      label: canViewTAConfig ? 'Workflow Settings' : 'Pulled By / Called By',
+      to: canViewTAConfig ? '/ta/workflows' : '/ta/workflows?tab=pulled-called-by',
       icon: Workflow,
-      visible: canViewTAConfig,
+      visible: canViewTAConfig || canManagePulledCalledBy,
       isActive: location.pathname === '/ta/workflows'
     },
     {

@@ -28,6 +28,17 @@ export const OFFBOARDING_VIEW_PERMISSIONS = [
 export const HR_EMAIL_PERMISSIONS = ['hr_email.send'];
 export const OFFBOARDING_PERMISSIONS = OFFBOARDING_VIEW_PERMISSIONS;
 export const TA_CONFIG_PERMISSIONS = ['ta.manage', 'ta.config.view', 'ta.config.edit'];
+export const TA_WORKFLOWS_ACCESS_PERMISSIONS = [
+    ...TA_CONFIG_PERMISSIONS,
+    'ta.requisition.create',
+    'ta.requisition.update',
+    'ta.requisition.manage.assigned',
+    'ta.requisition.manage.all',
+    'ta.candidate.manage.assigned',
+    'ta.candidate.manage.all',
+    'ta.create',
+    'ta.edit'
+];
 export const TA_ANALYTICS_PERMISSIONS = ['ta.manage', 'ta.analytics.global', 'ta.analytics.assigned'];
 export const TA_EMAIL_TEMPLATE_PERMISSIONS = ['ta.email_template.manage'];
 export const BUSINESS_UNIT_ACCESS_PERMISSIONS = ['business_unit.read', 'business_unit.create', 'business_unit.update'];

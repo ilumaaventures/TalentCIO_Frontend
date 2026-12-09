@@ -1,19 +1,41 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '@/lib/apiClient';
 import { Plus, Trash2, Save, X, Check, ArrowRight, Loader, Search, Users, UserCheck, Filter, AlertCircle, Shield } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import PulledCalledByManager from '../components/PulledCalledByManager';
 
 const WorkflowSettings = () => {
     const { user } = useAuth();
+    const [searchParams] = useSearchParams();
+    const canViewWorkflowConfig = user?.roles?.includes('Admin')
+        || user?.permissions?.includes('ta.manage')
+        || user?.permissions?.includes('ta.config.view')
+        || user?.permissions?.includes('ta.config.edit')
+        || user?.permissions?.includes('*');
     const canConfigEdit = user?.roles?.includes('Admin')
         || user?.permissions?.includes('ta.manage')
         || user?.permissions?.includes('ta.config.edit')
         || user?.permissions?.includes('*');
+    const canManagePulledCalledBy = canConfigEdit
+        || user?.permissions?.includes('ta.requisition.create')
+        || user?.permissions?.includes('ta.requisition.update')
+        || user?.permissions?.includes('ta.requisition.manage.assigned')
+        || user?.permissions?.includes('ta.requisition.manage.all')
+        || user?.permissions?.includes('ta.candidate.manage.assigned')
+        || user?.permissions?.includes('ta.candidate.manage.all')
+        || user?.permissions?.includes('ta.create')
+        || user?.permissions?.includes('ta.edit');
     
-    // Tabs: 'APPROVAL' | 'INTERVIEW' | 'INTERVIEWERS'
-    const [activeTab, setActiveTab] = useState('APPROVAL');
+    // Tabs: 'APPROVAL' | 'INTERVIEW' | 'INTERVIEWERS' | 'PULLED_CALLED_BY'
+    const requestedTab = searchParams.get('tab');
+    const initialTab = (!canViewWorkflowConfig || requestedTab === 'pulled-called-by')
+        ? 'PULLED_CALLED_BY'
+        : 'APPROVAL';
+    const [activeTab, setActiveTab] = useState(initialTab);
+    const [showPulledCalledByModal, setShowPulledCalledByModal] = useState(false);
 
     // Shared State
     const [users, setUsers] = useState([]);
@@ -63,16 +85,18 @@ const WorkflowSettings = () => {
 
     // Init
     useEffect(() => {
-        fetchWorkflows();
-        fetchInterviewWorkflows();
-        fetchInterviewers();
-        fetchEmailTemplates();
-        fetchSenderOptions();
+        if (canViewWorkflowConfig) {
+            fetchWorkflows();
+            fetchInterviewWorkflows();
+            fetchInterviewers();
+            fetchEmailTemplates();
+            fetchSenderOptions();
+        }
         if (canConfigEdit) {
             fetchUsers();
             fetchRoles();
         }
-    }, [canConfigEdit]);
+    }, [canConfigEdit, canViewWorkflowConfig]);
 
     const fetchUsers = async () => {
         try {
@@ -430,7 +454,7 @@ const WorkflowSettings = () => {
             <div className="flex justify-between items-center mb-6">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-800">TA Workflows</h1>
-                    <p className="text-slate-500">Configure hiring rules, candidate interview templates, and interviewers</p>
+                    <p className="text-slate-500">Configure hiring rules, candidate interview templates, interviewers, and Pulled By / Called By users</p>
                 </div>
                 {canConfigEdit && activeTab === 'APPROVAL' ? (
                     <button onClick={() => setShowCreate(!showCreate)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium shadow-sm transition-colors">
@@ -447,10 +471,15 @@ const WorkflowSettings = () => {
                         <Plus size={18} />
                         Manage Interviewers
                     </button>
+                ) : canManagePulledCalledBy && activeTab === 'PULLED_CALLED_BY' ? (
+                    <button onClick={() => setShowPulledCalledByModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium shadow-sm transition-colors">
+                        <Plus size={18} />
+                        Manage Pulled / Called By Users
+                    </button>
                 ) : null}
             </div>
 
-            {!canConfigEdit && (
+            {!canConfigEdit && activeTab !== 'PULLED_CALLED_BY' && (
                 <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 flex items-center gap-2">
                     <AlertCircle size={18} className="flex-shrink-0" />
                     <span>Workflows are available in read-only mode. You can review existing approval workflows, templates, and interviewers, but you cannot modify them.</span>
@@ -459,23 +488,33 @@ const WorkflowSettings = () => {
 
             {/* Tabs Navigation */}
             <div className="flex gap-4 border-b border-slate-200 mb-6 font-medium">
+                {canViewWorkflowConfig && (
+                    <>
+                        <button
+                            onClick={() => setActiveTab('APPROVAL')}
+                            className={`pb-3 px-4 transition-colors ${activeTab === 'APPROVAL' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            Hiring Approvals
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('INTERVIEW')}
+                            className={`pb-3 px-4 transition-colors ${activeTab === 'INTERVIEW' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            Candidate Interviews
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('INTERVIEWERS')}
+                            className={`pb-3 px-4 transition-colors ${activeTab === 'INTERVIEWERS' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            Interviewers
+                        </button>
+                    </>
+                )}
                 <button
-                    onClick={() => setActiveTab('APPROVAL')}
-                    className={`pb-3 px-4 transition-colors ${activeTab === 'APPROVAL' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
+                    onClick={() => setActiveTab('PULLED_CALLED_BY')}
+                    className={`pb-3 px-4 transition-colors ${activeTab === 'PULLED_CALLED_BY' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                    Hiring Approvals
-                </button>
-                <button
-                    onClick={() => setActiveTab('INTERVIEW')}
-                    className={`pb-3 px-4 transition-colors ${activeTab === 'INTERVIEW' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                    Candidate Interviews
-                </button>
-                <button
-                    onClick={() => setActiveTab('INTERVIEWERS')}
-                    className={`pb-3 px-4 transition-colors ${activeTab === 'INTERVIEWERS' ? 'border-b-2 border-blue-600 text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                    Interviewers
+                    Pulled By / Called By
                 </button>
             </div>
 
@@ -1022,6 +1061,18 @@ const WorkflowSettings = () => {
                         )}
                     </div>
                 </div>
+            )}
+
+            {/* =========================================================================
+                            PULLED BY / CALLED BY TAB CONTENT
+            ========================================================================== */}
+            {activeTab === 'PULLED_CALLED_BY' && (
+                <PulledCalledByManager
+                    canManage={canManagePulledCalledBy}
+                    roles={roles}
+                    showModal={showPulledCalledByModal}
+                    setShowModal={setShowPulledCalledByModal}
+                />
             )}
 
             {/* =========================================================================

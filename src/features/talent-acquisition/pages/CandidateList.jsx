@@ -164,6 +164,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         }
     }, [filterInterviewRound]);
     const [users, setUsers] = useState([]);
+    const [pulledByUsers, setPulledByUsers] = useState([]);
     const debouncedCandidateNameSearch = useDebouncedValue(candidateNameSearch, 200);
 
     const [searchParams, setSearchParams] = useSearchParams();
@@ -503,12 +504,11 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
 
     const pulledByOptions = useMemo(() => {
         const options = normalizeMultiValueFilter([
-            ...users.map((userItem) => `${userItem.firstName || ''} ${userItem.lastName || ''}`.trim()),
-            ...candidates.map((candidate) => candidate.profilePulledBy),
+            ...pulledByUsers.map((userItem) => `${userItem.firstName || ''} ${userItem.lastName || ''}`.trim()),
             ...filterPulledBy
         ]);
         return options.sort((left, right) => left.localeCompare(right));
-    }, [users, candidates, filterPulledBy]);
+    }, [pulledByUsers, filterPulledBy]);
 
     const uploadedByOptions = useMemo(() => {
         const options = normalizeMultiValueFilter([
@@ -547,6 +547,19 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             && dateTo === defaultDateFilterState.dateTo
         );
     }, [dateFilterField, dateFrom, dateTo]);
+
+    const fetchPulledByUsers = useCallback(async () => {
+        try {
+            const res = await api.get('/ta/pulled-called-by');
+            const fetchedUsers = Array.isArray(res.data)
+                ? res.data
+                : (Array.isArray(res.data?.data) ? res.data.data : []);
+            setPulledByUsers(fetchedUsers.filter(u => u?.isActive !== false));
+        } catch (error) {
+            console.error('Failed to fetch Pulled By / Called By users', error);
+            setPulledByUsers([]);
+        }
+    }, []);
 
     const fetchUsers = useCallback(async () => {
         try {
@@ -1138,7 +1151,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             fetchCandidates();
         }
         fetchUsers();
-    }, [hiringRequestId, fetchCandidates, fetchUsers]);
+        fetchPulledByUsers();
+    }, [hiringRequestId, fetchCandidates, fetchUsers, fetchPulledByUsers]);
 
     const [menuPosition, setMenuPosition] = useState({ top: 0, right: 0 });
 

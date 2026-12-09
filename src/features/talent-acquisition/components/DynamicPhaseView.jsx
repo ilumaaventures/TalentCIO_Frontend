@@ -450,35 +450,15 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     useEffect(() => {
         const fetchPulledByUsers = async () => {
             try {
-                const response = await api.get('/admin/users', { params: { active: true } });
-                const fetchedUsers = response.data?.success
-                    ? (response.data.data || [])
-                    : (Array.isArray(response.data) ? response.data : []);
+                const response = await api.get('/ta/pulled-called-by');
+                const fetchedUsers = Array.isArray(response.data)
+                    ? response.data
+                    : (Array.isArray(response.data?.data) ? response.data.data : []);
 
-                const filteredUsers = fetchedUsers.filter((candidateUser) => {
-                    if (candidateUser?.isActive === false) {
-                        return false;
-                    }
-                    const roleNames = candidateUser.roles?.map((role) => role.name) || [];
-                    if (roleNames.includes('Admin')) {
-                        return true;
-                    }
-
-                    return (candidateUser.roles || []).some((role) => (
-                        Array.isArray(role.permissions) && role.permissions
-                            .map((permission) => (typeof permission === 'string' ? permission : permission.key))
-                            .some((key) => (
-                                key === '*'
-                                || key === 'ta.create'
-                                || key === 'ta.candidate.manage.assigned'
-                                || key === 'ta.candidate.manage.all'
-                            ))
-                    ));
-                });
-
-                setPulledByUsers(filteredUsers);
+                setPulledByUsers(fetchedUsers.filter((candidateUser) => candidateUser?.isActive !== false));
             } catch (error) {
                 console.error('Failed to fetch pulled-by users for dynamic phase filter:', error);
+                setPulledByUsers([]);
             }
         };
 
@@ -1145,12 +1125,19 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
             };
 
             let requisitionData = hiringRequest || {};
+            let interviewerUsers = [];
             let softSkillsFromReq = [];
             let techSkillsFromReq = [];
 
             try {
-                const requisitionResponse = await api.get(`/ta/hiring-request/${hiringRequest._id}`);
+                const [requisitionResponse, interviewerResponse] = await Promise.all([
+                    api.get(`/ta/hiring-request/${hiringRequest._id}`),
+                    api.get('/ta/interviewers').catch(() => ({ data: [] }))
+                ]);
                 requisitionData = requisitionResponse.data || hiringRequest || {};
+                interviewerUsers = Array.isArray(interviewerResponse.data)
+                    ? interviewerResponse.data
+                    : (Array.isArray(interviewerResponse.data?.data) ? interviewerResponse.data.data : []);
             } catch (error) {
                 console.error('Failed to fetch requisition details for export:', error);
             }
@@ -1350,7 +1337,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                 return `${u.firstName || ''} ${u.lastName || ''}`.trim();
                             }
                             if (typeof u === 'string') {
-                                const found = pulledByUsers.find(usr => String(usr._id) === String(u));
+                                const found = [...interviewerUsers, ...pulledByUsers].find(usr => String(usr._id) === String(u));
                                 if (found) {
                                     return `${found.firstName || ''} ${found.lastName || ''}`.trim();
                                 }
