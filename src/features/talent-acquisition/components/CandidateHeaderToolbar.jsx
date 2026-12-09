@@ -479,27 +479,6 @@ const CandidateHeaderToolbar = ({
                                     </span>
                                 </button>
                             )}
-                            {canDeleteCandidates && !isLegacyView && selectedCandidateIds.length > 0 && (
-                                <button
-                                    type="button"
-                                    disabled={deletingBulk}
-                                    onClick={() => {
-                                        setShowToolbarMenu(false);
-                                        handleBulkDelete?.();
-                                    }}
-                                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
-                                >
-                                    <span className="flex items-center gap-3">
-                                        <span className="rounded-lg bg-rose-50 p-2 text-rose-600">
-                                            <Trash2 size={15} />
-                                        </span>
-                                        {deletingBulk ? 'Deleting...' : 'Delete Selected'}
-                                    </span>
-                                    <span className="inline-flex min-w-5.5 items-center justify-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                                        {selectedCandidateIds.length}
-                                    </span>
-                                </button>
-                            )}
                             {canCreateCandidates && (
                                 <button
                                     type="button"
@@ -554,6 +533,23 @@ const CandidateHeaderToolbar = ({
                                     Interview Analytics
                                 </span>
                             </button>
+                            {canCreateCandidates && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowToolbarMenu(false);
+                                        handleAddNew();
+                                    }}
+                                    className={toolbarMenuItemClass}
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <span className="rounded-lg bg-blue-50 p-2 text-blue-600">
+                                            <Plus size={15} />
+                                        </span>
+                                        Add Candidate
+                                    </span>
+                                </button>
+                            )}
                             {canDeleteCandidates && !isLegacyView && selectedCandidateIds.length > 0 && (
                                 <button
                                     type="button"
@@ -572,23 +568,6 @@ const CandidateHeaderToolbar = ({
                                     </span>
                                     <span className="inline-flex min-w-5.5 items-center justify-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
                                         {selectedCandidateIds.length}
-                                    </span>
-                                </button>
-                            )}
-                            {canCreateCandidates && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowToolbarMenu(false);
-                                        handleAddNew();
-                                    }}
-                                    className={toolbarMenuItemClass}
-                                >
-                                    <span className="flex items-center gap-3">
-                                        <span className="rounded-lg bg-blue-50 p-2 text-blue-600">
-                                            <Plus size={15} />
-                                        </span>
-                                        Add Candidate
                                     </span>
                                 </button>
                             )}

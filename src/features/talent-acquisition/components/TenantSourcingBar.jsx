@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Copy, Trash2, Users } from 'lucide-react';
+import { Building2, Copy, Users } from 'lucide-react';
 
 const TenantSourcingBar = ({
     isOwner = false,
@@ -114,18 +114,6 @@ const TenantSourcingBar = ({
                     </button>
                 )}
             </div>
-
-            {canDeleteCandidates && selectedCandidateIds.length > 0 && (
-                <button
-                    type="button"
-                    onClick={() => onBulkDelete?.()}
-                    disabled={deletingBulk}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
-                >
-                    <Trash2 size={13} />
-                    <span>{deletingBulk ? 'Deleting...' : `Delete Selected (${selectedCandidateIds.length})`}</span>
-                </button>
-            )}
         </div>
     );
 };
