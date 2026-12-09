@@ -47,7 +47,8 @@ const buildPreviewData = (candidate, requestMeta, customNote = '') => {
         interviewDate: '',
         interviewLink: '',
         customNote,
-        JD: requestMeta?.jobDescription || ''
+        additionalDetails: '',
+        JD: requestMeta?.jobDescription || requestMeta?.publicJobDescription || ''
     };
 };
 
