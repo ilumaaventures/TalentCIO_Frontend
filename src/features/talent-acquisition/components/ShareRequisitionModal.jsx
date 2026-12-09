@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Share2, Globe, Trash2, CheckCircle, CheckCircle2, AlertCircle, Loader, Shield, Users, Layers, ExternalLink, Eye, UserCheck } from 'lucide-react';
+import { X, Share2, Globe, Trash2, CheckCircle, AlertCircle, Loader, Shield, Users, Layers, Eye, UserCheck, Lock, CopyCheck } from 'lucide-react';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -39,7 +39,10 @@ const ShareRequisitionModal = ({ isOpen, onClose, hiringRequestId, onShareUpdate
     const [targetUrl, setTargetUrl] = useState('');
     const [shareType, setShareType] = useState('all');
     const [accessLevel, setAccessLevel] = useState('full_access');
+    const [segregateTenantData, setSegregateTenantData] = useState(true);
+    const [allowDuplicateCandidates, setAllowDuplicateCandidates] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [savingPolicy, setSavingPolicy] = useState(false);
     const [loadingShares, setLoadingShares] = useState(false);
     const [shares, setShares] = useState([]);
     const [updatingTenantId, setUpdatingTenantId] = useState(null);
@@ -49,7 +52,15 @@ const ShareRequisitionModal = ({ isOpen, onClose, hiringRequestId, onShareUpdate
         try {
             setLoadingShares(true);
             const res = await api.get(`/ta/hiring-request/${hiringRequestId}/shares`);
-            setShares(res.data?.sharedTenants || []);
+            const existingShares = res.data?.sharedTenants || [];
+            setShares(existingShares);
+            if (res.data?.sharingSettings && existingShares.length > 0) {
+                setSegregateTenantData(Boolean(res.data.sharingSettings.segregateTenantData));
+                setAllowDuplicateCandidates(Boolean(res.data.sharingSettings.allowDuplicateCandidates));
+            } else {
+                setSegregateTenantData(true);
+                setAllowDuplicateCandidates(false);
+            }
         } catch (err) {
             console.error('Failed to fetch requisition shares:', err);
         } finally {
@@ -81,17 +92,45 @@ const ShareRequisitionModal = ({ isOpen, onClose, hiringRequestId, onShareUpdate
             const res = await api.post(`/ta/hiring-request/${hiringRequestId}/share`, {
                 targetUrl: trimmedUrl,
                 shareType,
-                accessLevel
+                accessLevel,
+                segregateTenantData,
+                allowDuplicateCandidates
             });
             toast.success(res.data?.message || 'Requisition shared successfully');
             setTargetUrl('');
             setShares(res.data?.sharedTenants || []);
-            if (onShareUpdated) onShareUpdated(res.data?.sharedTenants);
+            if (res.data?.sharingSettings) {
+                setSegregateTenantData(Boolean(res.data.sharingSettings.segregateTenantData));
+                setAllowDuplicateCandidates(Boolean(res.data.sharingSettings.allowDuplicateCandidates));
+            }
+            if (onShareUpdated) onShareUpdated(res.data?.sharedTenants, res.data?.sharingSettings);
         } catch (err) {
             console.error(err);
             toast.error(err.response?.data?.message || err.message || 'Failed to share requisition');
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleUpdateSharingPolicy = async (nextSegregate, nextAllowDuplicates) => {
+        setSegregateTenantData(nextSegregate);
+        setAllowDuplicateCandidates(nextAllowDuplicates);
+
+        if (shares.length === 0) return;
+
+        try {
+            setSavingPolicy(true);
+            const res = await api.put(`/ta/hiring-request/${hiringRequestId}/sharing-settings`, {
+                segregateTenantData: nextSegregate,
+                allowDuplicateCandidates: nextAllowDuplicates
+            });
+            toast.success('Sharing policy updated');
+            if (onShareUpdated) onShareUpdated(shares, res.data?.sharingSettings);
+        } catch (err) {
+            console.error(err);
+            toast.error(err.response?.data?.message || 'Failed to update sharing policy');
+        } finally {
+            setSavingPolicy(false);
         }
     };
 
@@ -286,6 +325,133 @@ const ShareRequisitionModal = ({ isOpen, onClose, hiringRequestId, onShareUpdate
                                         </p>
                                         <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                                             Can only view candidates, details, and resumes. Cannot add, edit, or delete candidates.
+                                        </p>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Tenant Data Segregation */}
+                        <div>
+                            <div className="flex items-center justify-between mb-2">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                    Cross-Tenant Candidate Visibility <span className="text-red-500">*</span>
+                                </label>
+                                {savingPolicy && (
+                                    <span className="text-[11px] text-indigo-600 inline-flex items-center gap-1">
+                                        <Loader size={12} className="animate-spin" /> Saving...
+                                    </span>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button
+                                    type="button"
+                                    disabled={savingPolicy}
+                                    onClick={() => handleUpdateSharingPolicy(true, allowDuplicateCandidates)}
+                                    className={`text-left p-3 rounded-xl border transition-all flex items-start gap-3 cursor-pointer ${
+                                        segregateTenantData
+                                            ? 'border-indigo-500 bg-indigo-50/50 ring-2 ring-indigo-100'
+                                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                                    }`}
+                                >
+                                    <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                                        segregateTenantData ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-600'
+                                    }`}>
+                                        <Lock size={16} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                                            Segregate Tenant Data
+                                            {segregateTenantData && <CheckCircle size={14} className="text-indigo-600 shrink-0 ml-1" />}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            Each shared workspace only sees candidates they added. Other tenants&apos; candidates stay hidden.
+                                        </p>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    disabled={savingPolicy}
+                                    onClick={() => handleUpdateSharingPolicy(false, allowDuplicateCandidates)}
+                                    className={`text-left p-3 rounded-xl border transition-all flex items-start gap-3 cursor-pointer ${
+                                        !segregateTenantData
+                                            ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-100'
+                                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                                    }`}
+                                >
+                                    <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                                        !segregateTenantData ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600'
+                                    }`}>
+                                        <Users size={16} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                                            See All Tenant Data
+                                            {!segregateTenantData && <CheckCircle size={14} className="text-blue-600 shrink-0 ml-1" />}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            Shared workspaces can view all candidates in the selected scope across tenants.
+                                        </p>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Candidate Duplicacy Policy */}
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                                Candidate Duplicacy Across Tenants <span className="text-red-500">*</span>
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button
+                                    type="button"
+                                    disabled={savingPolicy}
+                                    onClick={() => handleUpdateSharingPolicy(segregateTenantData, false)}
+                                    className={`text-left p-3 rounded-xl border transition-all flex items-start gap-3 cursor-pointer ${
+                                        !allowDuplicateCandidates
+                                            ? 'border-rose-500 bg-rose-50/50 ring-2 ring-rose-100'
+                                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                                    }`}
+                                >
+                                    <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                                        !allowDuplicateCandidates ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-600'
+                                    }`}>
+                                        <AlertCircle size={16} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                                            Duplicacy Not Allowed
+                                            {!allowDuplicateCandidates && <CheckCircle size={14} className="text-rose-600 shrink-0 ml-1" />}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            If one tenant adds a candidate, another tenant gets a warning and cannot add the same candidate.
+                                        </p>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    disabled={savingPolicy}
+                                    onClick={() => handleUpdateSharingPolicy(segregateTenantData, true)}
+                                    className={`text-left p-3 rounded-xl border transition-all flex items-start gap-3 cursor-pointer ${
+                                        allowDuplicateCandidates
+                                            ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-100'
+                                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                                    }`}
+                                >
+                                    <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                                        allowDuplicateCandidates ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600'
+                                    }`}>
+                                        <CopyCheck size={16} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                                            Allow Duplicacy
+                                            {allowDuplicateCandidates && <CheckCircle size={14} className="text-emerald-600 shrink-0 ml-1" />}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            Multiple tenants can add the same candidate independently. You can review &amp; delete duplicates.
                                         </p>
                                     </div>
                                 </button>

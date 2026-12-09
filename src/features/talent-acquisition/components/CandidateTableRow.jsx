@@ -225,6 +225,28 @@ const CandidateTableRow = ({
                             Transferred
                         </span>
                     )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {candidate.submittedByTenant && (!candidate.submittedByTenant.isOwner || candidate.isDuplicateEntry) && (
+                            <span
+                                className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[9px] font-bold border ${
+                                    candidate.submittedByTenant.isOwner
+                                        ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                        : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                }`}
+                                title={`Sourced by ${candidate.submittedByTenant.name}`}
+                            >
+                                {candidate.submittedByTenant.isOwner ? `Owner: ${candidate.submittedByTenant.name}` : `Tenant: ${candidate.submittedByTenant.name}`}
+                            </span>
+                        )}
+                        {candidate.isDuplicateEntry && (
+                            <span
+                                className="inline-flex w-fit items-center rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800 border border-amber-300"
+                                title={`Duplicate entry (${candidate.duplicateGroupSize || 2} matching profiles in this requisition)`}
+                            >
+                                Duplicate ({candidate.duplicateGroupSize || 2})
+                            </span>
+                        )}
+                    </div>
                 </div>
             </td>
 
@@ -248,9 +270,6 @@ const CandidateTableRow = ({
                 <td className="px-3 py-2.5 align-middle">
                     <div className="flex flex-col text-xs font-bold text-slate-700">
                         <span>{candidate.totalExperience || 0} yrs</span>
-                        {candidate.relevantExperience && (
-                            <span className="text-[10px] font-normal text-slate-500">Rel: {candidate.relevantExperience} yrs</span>
-                        )}
                     </div>
                 </td>
             )}

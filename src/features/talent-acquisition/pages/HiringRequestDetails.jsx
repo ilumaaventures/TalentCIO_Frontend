@@ -1694,8 +1694,12 @@ const HiringRequestDetails = () => {
                 isOpen={showShareModal}
                 onClose={() => setShowShareModal(false)}
                 hiringRequestId={id}
-                onShareUpdated={(updatedShares) => {
-                    setRequest(prev => ({ ...prev, sharedTenants: updatedShares }));
+                onShareUpdated={(updatedShares, updatedSharingSettings) => {
+                    setRequest(prev => ({
+                        ...prev,
+                        sharedTenants: updatedShares,
+                        ...(updatedSharingSettings ? { sharingSettings: updatedSharingSettings } : {})
+                    }));
                 }}
             />
         </div>
