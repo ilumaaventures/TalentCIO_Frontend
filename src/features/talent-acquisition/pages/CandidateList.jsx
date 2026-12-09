@@ -39,6 +39,7 @@ import CandidateMetricsCards from '@/features/talent-acquisition/components/Cand
 import CandidateFilters from '@/features/talent-acquisition/components/CandidateFilters';
 import CandidateTable from '@/features/talent-acquisition/components/CandidateTable';
 import CandidateSidePanel from '@/features/talent-acquisition/components/CandidateSidePanel';
+import TenantSourcingBar from '@/features/talent-acquisition/components/TenantSourcingBar';
 
 const CandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null }) => {
     const [resolvedRequest, setResolvedRequest] = useState(requestMeta);
@@ -149,6 +150,11 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [filterInterviewRound, setFilterInterviewRound] = useState(() => savedFilters?.filterInterviewRound ?? '');
     const [filterDynamicStage, setFilterDynamicStage] = useState(() => savedFilters?.filterDynamicStage ?? 'All');
     const [candidateNameSearch, setCandidateNameSearch] = useState(() => savedFilters?.candidateNameSearch ?? '');
+    const [filterSubmittedByTenant, setFilterSubmittedByTenant] = useState(() => savedFilters?.filterSubmittedByTenant ?? 'All');
+    const [filterDuplicatesOnly, setFilterDuplicatesOnly] = useState(() => savedFilters?.filterDuplicatesOnly ?? false);
+    const [tenantSummary, setTenantSummary] = useState([]);
+    const [duplicateSummary, setDuplicateSummary] = useState(null);
+    const [deletingBulk, setDeletingBulk] = useState(false);
 
     useEffect(() => {
         setFilterDynamicStage('All');
@@ -242,11 +248,11 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.bulk_transfer')
         || user?.permissions?.includes('ta.candidate.transfer');
-    const canMassMail = isAdmin
+    const canMassMail = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('ta.candidate.manage.assigned')
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.mass_mail')
-        || user?.permissions?.includes('ta.edit');
+        || user?.permissions?.includes('ta.edit'));
     const canBulkTransfer = canTransferCandidates;
     const canManageTemplates = isAdmin
         || user?.permissions?.includes('ta.manage')
@@ -362,6 +368,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             filterInterviewRound,
             filterDynamicStage,
             candidateNameSearch,
+            filterSubmittedByTenant,
+            filterDuplicatesOnly,
             page,
             itemsPerPage,
             activePhase
@@ -391,6 +399,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         filterInterviewRound,
         filterDynamicStage,
         candidateNameSearch,
+        filterSubmittedByTenant,
+        filterDuplicatesOnly,
         page,
         itemsPerPage,
         activePhase
@@ -404,7 +414,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             return;
         }
         setPage(1);
-    }, [activePhase, candidateNameSearch, filterPreference, filterStatus, filterDecision, filterExperience, filterInterviewStatus, filterRating, filterPulledBy, filterUploadedBy, filterUploadType, createdDatePreset, dateFilterField, dateFrom, dateTo, filterTransferred, filterProfileShared, filterInterviewRound, filterDynamicStage]);
+    }, [activePhase, candidateNameSearch, filterPreference, filterStatus, filterDecision, filterExperience, filterInterviewStatus, filterRating, filterPulledBy, filterUploadedBy, filterUploadType, createdDatePreset, dateFilterField, dateFrom, dateTo, filterTransferred, filterProfileShared, filterInterviewRound, filterDynamicStage, filterSubmittedByTenant, filterDuplicatesOnly]);
 
     const normalizedCandidateNameSearch = debouncedCandidateNameSearch.trim().toLowerCase();
     const matchesCandidateNameSearch = useCallback((candidate) => {
@@ -456,6 +466,12 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             params.filterProfileShared = filterProfileShared;
             params.filterInterviewRound = roundOverride;
             params.filterDynamicStage = dynamicStageOverride;
+            if (filterSubmittedByTenant && filterSubmittedByTenant !== 'All') {
+                params.filterSubmittedByTenant = filterSubmittedByTenant;
+            }
+            if (filterDuplicatesOnly) {
+                params.filterDuplicatesOnly = true;
+            }
         }
 
         return params;
@@ -478,6 +494,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         filterTransferred,
         filterUploadType,
         filterUploadedBy,
+        filterSubmittedByTenant,
+        filterDuplicatesOnly,
         itemsPerPage,
         page,
         usesBackendPagination
@@ -990,6 +1008,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 setServerTotalPages(response.data.totalPages || 1);
                 setServerResultCount(response.data.count || 0);
                 setServerSummary(response.data.summary || null);
+                setTenantSummary(Array.isArray(response.data.tenantSummary) ? response.data.tenantSummary : []);
+                setDuplicateSummary(response.data.duplicateSummary || null);
                 void fetchCardMetrics();
                 void fetchRoundSummary();
             }
@@ -1171,6 +1191,32 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             toast.error(error.response?.data?.message || 'Failed to delete candidate');
         }
     }, [fetchCandidates]);
+
+    const handleBulkDelete = useCallback(async () => {
+        if (!selectedCandidateIds.length) {
+            toast.error('Please select at least one candidate to delete');
+            return;
+        }
+        if (!window.confirm(`Are you sure you want to delete ${selectedCandidateIds.length} selected candidate(s)?`)) {
+            return;
+        }
+
+        try {
+            setDeletingBulk(true);
+            const res = await api.post('/ta/candidates/bulk-delete', {
+                candidateIds: selectedCandidateIds,
+                hiringRequestId
+            });
+            toast.success(res.data?.message || `${selectedCandidateIds.length} candidate(s) deleted`);
+            setSelectedCandidateIds([]);
+            await fetchCandidates(true);
+        } catch (error) {
+            console.error('Error bulk deleting candidates:', error);
+            toast.error(error.response?.data?.message || 'Failed to delete selected candidates');
+        } finally {
+            setDeletingBulk(false);
+        }
+    }, [fetchCandidates, hiringRequestId, selectedCandidateIds]);
 
     const handlePhaseChange = useCallback((phase) => {
         if (phase === activePhase) return;
@@ -1534,6 +1580,29 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 handleAddNew={handleAddNew}
                 roundSummary={roundSummary}
                 setPage={setPage}
+                canDeleteCandidates={canDeleteCandidates}
+                handleBulkDelete={handleBulkDelete}
+                deletingBulk={deletingBulk}
+            />
+
+            <TenantSourcingBar
+                isOwner={Boolean(requestMeta?.isOwner !== false && !requestMeta?.isShared)}
+                tenantSummary={tenantSummary}
+                duplicateSummary={duplicateSummary}
+                selectedTenantId={filterSubmittedByTenant}
+                onSelectTenant={(tenantId) => {
+                    setFilterSubmittedByTenant(tenantId);
+                    setPage(1);
+                }}
+                duplicatesOnly={filterDuplicatesOnly}
+                onToggleDuplicatesOnly={() => {
+                    setFilterDuplicatesOnly((prev) => !prev);
+                    setPage(1);
+                }}
+                selectedCandidateIds={selectedCandidateIds}
+                canDeleteCandidates={canDeleteCandidates}
+                onBulkDelete={handleBulkDelete}
+                deletingBulk={deletingBulk}
             />
 
             <div className={`flex flex-col lg:flex-row gap-6 items-start transition-all duration-300 ${selectedCandidateId ? 'relative' : ''}`}>

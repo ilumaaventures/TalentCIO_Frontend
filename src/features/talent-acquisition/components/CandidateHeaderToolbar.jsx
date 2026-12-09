@@ -1,7 +1,7 @@
 import React from 'react';
 import {
     Calendar, Menu, Download, Mail, ArrowRightLeft, ArrowRight, CheckCircle,
-    ChevronDown, FileText, Upload, Plus, BarChart3, Share2
+    ChevronDown, FileText, Upload, Plus, BarChart3, Share2, Trash2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -64,7 +64,10 @@ const CandidateHeaderToolbar = ({
     hiringRequestId,
     requestMeta,
     handleAddNew,
-    roundSummary
+    roundSummary,
+    canDeleteCandidates,
+    handleBulkDelete,
+    deletingBulk
 }) => {
     const phaseToggleButtonClass = 'min-w-[84px] rounded-[10px] px-4 py-2.5 text-sm font-semibold transition-all duration-200';
     const toolbarMenuButtonClass = 'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:bg-slate-50';
@@ -476,6 +479,27 @@ const CandidateHeaderToolbar = ({
                                     </span>
                                 </button>
                             )}
+                            {canDeleteCandidates && !isLegacyView && selectedCandidateIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    disabled={deletingBulk}
+                                    onClick={() => {
+                                        setShowToolbarMenu(false);
+                                        handleBulkDelete?.();
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <span className="rounded-lg bg-rose-50 p-2 text-rose-600">
+                                            <Trash2 size={15} />
+                                        </span>
+                                        {deletingBulk ? 'Deleting...' : 'Delete Selected'}
+                                    </span>
+                                    <span className="inline-flex min-w-5.5 items-center justify-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                        {selectedCandidateIds.length}
+                                    </span>
+                                </button>
+                            )}
                             {canCreateCandidates && (
                                 <button
                                     type="button"
@@ -530,6 +554,27 @@ const CandidateHeaderToolbar = ({
                                     Interview Analytics
                                 </span>
                             </button>
+                            {canDeleteCandidates && !isLegacyView && selectedCandidateIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    disabled={deletingBulk}
+                                    onClick={() => {
+                                        setShowToolbarMenu(false);
+                                        handleBulkDelete?.();
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <span className="rounded-lg bg-rose-50 p-2 text-rose-600">
+                                            <Trash2 size={15} />
+                                        </span>
+                                        {deletingBulk ? 'Deleting...' : 'Delete Selected'}
+                                    </span>
+                                    <span className="inline-flex min-w-5.5 items-center justify-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                        {selectedCandidateIds.length}
+                                    </span>
+                                </button>
+                            )}
                             {canCreateCandidates && (
                                 <button
                                     type="button"

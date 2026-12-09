@@ -176,6 +176,25 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 
                 if (response.data && response.data.data) {
                     const extracted = response.data.data;
+                    const isLocallyExisting = checkIsExisting(extracted.email, extracted.mobile);
+                    let crossTenantDuplicateError = '';
+                    if (!isLocallyExisting && (extracted.email || extracted.mobile)) {
+                        try {
+                            const dupRes = await api.get('/ta/candidates/duplicate-check', {
+                                params: {
+                                    hiringRequestId,
+                                    email: extracted.email || undefined,
+                                    mobile: extracted.mobile || undefined,
+                                    allowOwnedDuplicateUpdate: true
+                                }
+                            });
+                            if (dupRes.data?.exists && !dupRes.data?.canAutoUpdate) {
+                                crossTenantDuplicateError = dupRes.data?.message || 'This candidate already exists in this requisition.';
+                            }
+                        } catch {
+                            // Ignore pre-check failure; backend create will still enforce
+                        }
+                    }
                     newParsedData.push({
                         id: `temp_${Date.now()}_${i}`,
                         file: file,
@@ -186,7 +205,9 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                         totalExperience: extracted.totalExperience || '',
                         niceToHaveSkills: extracted.niceToHaveSkills || [],
                         isValid: !!(extracted.candidateName && extracted.email && extracted.mobile),
-                        isExisting: checkIsExisting(extracted.email, extracted.mobile),
+                        isExisting: isLocallyExisting,
+                        isCrossTenantDuplicate: Boolean(crossTenantDuplicateError),
+                        error: crossTenantDuplicateError || '',
                         importStatus: 'pending' // pending, success, failed
                     });
                     setProgress(p => ({ ...p, current: i + 1, success: p.success + 1 }));
@@ -232,6 +253,8 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
             // Re-validate and check existing status
             updatedRow.isValid = !!(updatedRow.candidateName && updatedRow.email && updatedRow.mobile);
             updatedRow.isExisting = checkIsExisting(updatedRow.email, updatedRow.mobile);
+            updatedRow.isCrossTenantDuplicate = false;
+            updatedRow.error = updatedRow.error === 'Parsing Failed' ? 'Parsing Failed' : '';
 
             return updatedRow;
         })));
@@ -264,6 +287,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
         setProgress({ current: 0, total: validData.length, success: 0, failed: 0 });
 
         let anySuccess = false;
+        let firstFailureMessage = '';
 
         for (let i = 0; i < validData.length; i++) {
             const dataItem = validData[i];
@@ -296,7 +320,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 // Update specific row in parsedData
                 setParsedData(prev => prev.map(d => 
                     d.id === dataItem.id 
-                        ? { ...d, importStatus: 'success', isUpdate: createRes.data.isUpdate } 
+                        ? { ...d, importStatus: 'success', isUpdate: createRes.data.isUpdate, error: '' } 
                         : d
                 ));
                 
@@ -304,10 +328,14 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 setProgress(p => ({ ...p, current: i + 1, success: p.success + 1 }));
             } catch (error) {
                 console.error(`Error importing ${dataItem.fileName}:`, error);
+                const errorMessage = error.response?.data?.message || 'Server error';
+                if (!firstFailureMessage) {
+                    firstFailureMessage = errorMessage;
+                }
                 
                 setParsedData(prev => prev.map(d => 
                     d.id === dataItem.id 
-                        ? { ...d, importStatus: 'failed', error: error.response?.data?.message || 'Server error' } 
+                        ? { ...d, importStatus: 'failed', error: errorMessage } 
                         : d
                 ));
                 
@@ -319,6 +347,8 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
         if (anySuccess) {
             toast.success(`Successfully processed resumes!`);
             if (onImportSuccess) onImportSuccess();
+        } else if (firstFailureMessage) {
+            toast.error(firstFailureMessage);
         }
     };
 
@@ -497,6 +527,8 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                                                 <td className="px-4 py-3">
                                                     {row.isDuplicateInBatch ? (
                                                         <span className="text-amber-700 font-bold bg-amber-100 px-2 py-0.5 rounded text-[10px]">DUPLICATE</span>
+                                                    ) : row.isCrossTenantDuplicate ? (
+                                                        <span className="text-rose-700 font-bold bg-rose-100 px-2 py-0.5 rounded text-[10px]">EXISTS</span>
                                                     ) : row.isExisting ? (
                                                         <span className="text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded text-[10px]">UPDATE</span>
                                                     ) : (
@@ -555,8 +587,16 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                                                                 {row.isUpdate ? 'Updated' : 'Created'}
                                                             </div>
                                                         ) : row.importStatus === 'failed' ? (
-                                                            <div className="flex items-center gap-1.5 text-red-600 font-medium" title={row.error}>
-                                                                <XCircle size={16}/> Failed
+                                                            <div className="flex flex-col gap-0.5" title={row.error}>
+                                                                <div className="flex items-center gap-1.5 text-red-600 font-medium">
+                                                                    <XCircle size={16} className="shrink-0" />
+                                                                    <span>Failed</span>
+                                                                </div>
+                                                                {row.error && (
+                                                                    <p className="text-xs text-rose-600 font-normal leading-snug max-w-xs">
+                                                                        {row.error}
+                                                                    </p>
+                                                                )}
                                                             </div>
                                                         ) : (
                                                             <div className="flex items-center gap-1.5 text-slate-500 font-medium">

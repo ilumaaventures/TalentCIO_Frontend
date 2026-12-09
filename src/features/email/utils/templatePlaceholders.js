@@ -176,7 +176,8 @@ const TRUSTED_HTML_PLACEHOLDERS = new Set([
     'deadlineBlock',
     'portalButton',
     'documentListBlock',
-    'personalNote'
+    'personalNote',
+    'JD'
 ]);
 const ALLOWED_HTML_TAGS = new Set([
     'a', 'article', 'b', 'blockquote', 'br', 'code', 'div', 'em', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -457,4 +458,36 @@ export const formatTemplateBodyAsHtml = (content) => {
     return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #1e293b;">${htmlParagraphs.join('\n')}</div>`;
 };
 
-export const renderTemplateBody = (template, data) => formatTemplateBodyAsHtml(resolveTemplateForHtml(template, data));
+export const renderTemplateBody = (template, data) => {
+    const normalizedTemplate = normalizeTemplatePlaceholders(template);
+    if (!normalizedTemplate.trim()) return '';
+
+    if (hasHtmlMarkup(normalizedTemplate)) {
+        return formatTemplateBodyAsHtml(resolveTemplateForHtml(normalizedTemplate, data));
+    }
+
+    const htmlMarkers = [];
+    const templateWithMarkers = normalizedTemplate.replace(PLACEHOLDER_REGEX, (_, key) => {
+        const rawValue = stringifyTemplateValue(data[key]);
+
+        if (TRUSTED_HTML_PLACEHOLDERS.has(key) && hasHtmlMarkup(rawValue)) {
+            const marker = `__TRUSTED_HTML_BLOCK_${htmlMarkers.length}__`;
+            htmlMarkers.push({
+                marker,
+                html: sanitizeTemplateHtml(rawValue)
+            });
+            return marker;
+        }
+
+        return rawValue;
+    });
+
+    let renderedHtml = formatTemplateBodyAsHtml(templateWithMarkers);
+    htmlMarkers.forEach(({ marker, html }) => {
+        renderedHtml = renderedHtml
+            .replace(new RegExp(`<p[^>]*>\\s*${marker}\\s*</p>`, 'g'), `<div style="margin: 12px 0;">${html}</div>`)
+            .replaceAll(marker, html);
+    });
+
+    return renderedHtml;
+};

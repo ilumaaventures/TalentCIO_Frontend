@@ -38,8 +38,9 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
     const [isDeletingResume, setIsDeletingResume] = useState(false);
 
     // Round Management State
+    const defaultAssignAfterStage = Number(currentPhase) === 2 ? 'Shortlisted' : Number(currentPhase) === 3 ? 'Offer Sent' : 'Interested';
     const [isAddingRound, setIsAddingRound] = useState(false);
-    const [newRound, setNewRound] = useState({ levelName: '', scheduledDate: '' });
+    const [newRound, setNewRound] = useState({ levelName: '', assignAfterStage: defaultAssignAfterStage, scheduledDate: '' });
     const [customFields, setCustomFields] = useState([]);
     const [selectedTemplateId, setSelectedTemplateId] = useState('');
     const [emailTemplates, setEmailTemplates] = useState([]);
@@ -59,7 +60,16 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
     // Send Round Mail State
     const [sendingMailRound, setSendingMailRound] = useState(null);
     const [viewingMailDetails, setViewingMailDetails] = useState(null);
-    const [sendMailForm, setSendMailForm] = useState({ emailTemplateId: '', emailAccountId: '', cc: '', bcc: '', customSubject: '', customHtmlBody: '' });
+    const [sendMailForm, setSendMailForm] = useState({
+        emailTemplateId: '',
+        emailAccountId: '',
+        cc: '',
+        bcc: '',
+        customSubject: '',
+        customHtmlBody: null,
+        interviewerCustomSubject: '',
+        interviewerCustomBody: null
+    });
     const [isSendingMail, setIsSendingMail] = useState(false);
     const [mailPreview, setMailPreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
@@ -223,7 +233,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
             const roundName = (newRound.levelName || 'Round 1').trim() || 'Round 1';
             const payload = {
                 levelName: roundName,
-                assignAfterStage: newRound.assignAfterStage || 'Shortlisted',
+                assignAfterStage: newRound.assignAfterStage || defaultAssignAfterStage,
                 assignedTo: selectedInterviewer && selectedInterviewer.trim() !== '' ? [selectedInterviewer] : [],
                 scheduledDate: newRound.scheduledDate ? toIsoFromLocalDatetime(newRound.scheduledDate) : undefined,
                 phase: currentPhase,
@@ -233,7 +243,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
             await api.post(`/ta/candidates/${candidateId}/rounds`, payload);
             toast.success('Interview round added successfully');
             setIsAddingRound(false);
-            setNewRound({ levelName: '', assignAfterStage: 'Shortlisted', scheduledDate: '' });
+            setNewRound({ levelName: '', assignAfterStage: defaultAssignAfterStage, scheduledDate: '' });
             setCustomFields([]);
             setSelectedInterviewer('');
             setSelectedRoleForRound('');
@@ -246,7 +256,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
         } finally {
             setActionLoading(false);
         }
-    }, [candidateId, currentPhase, customFields, fetchCandidate, newRound, onUpdate, roundBcc, roundCc, selectedEmailAccountId, selectedInterviewer, selectedTemplateId, senderOptions]);
+    }, [candidateId, currentPhase, customFields, defaultAssignAfterStage, fetchCandidate, newRound, onUpdate, roundBcc, roundCc, selectedEmailAccountId, selectedInterviewer, selectedTemplateId, senderOptions]);
 
     const handleEditRound = useCallback(async (roundId) => {
         if (!editingRoundForm.levelName) {
@@ -342,32 +352,47 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
         templateId,
         customFieldsOverride = null,
         customSubjectOverride = null,
-        customHtmlBodyOverride = null
+        customHtmlBodyOverride = null,
+        interviewerCustomSubjectOverride = null,
+        interviewerCustomBodyOverride = null
     ) => {
         try {
             setPreviewLoading(true);
             const fieldsToPass = customFieldsOverride !== null ? customFieldsOverride : (sendMailForm.customFields || []);
             const subjToPass = customSubjectOverride !== null ? customSubjectOverride : sendMailForm.customSubject;
             const bodyToPass = customHtmlBodyOverride !== null ? customHtmlBodyOverride : sendMailForm.customHtmlBody;
+            const intSubjToPass = interviewerCustomSubjectOverride !== null ? interviewerCustomSubjectOverride : sendMailForm.interviewerCustomSubject;
+            const intBodyToPass = interviewerCustomBodyOverride !== null ? interviewerCustomBodyOverride : sendMailForm.interviewerCustomBody;
 
             const res = await api.post(`/ta/candidates/${candidateId}/rounds/${roundId}/mail-preview`, {
                 emailTemplateId: templateId || undefined,
                 customFields: fieldsToPass.filter(f => f.key && f.key.trim()),
                 customSubject: subjToPass || undefined,
-                customHtmlBody: bodyToPass || undefined
+                customHtmlBody: bodyToPass !== null && bodyToPass !== undefined && bodyToPass !== '' ? bodyToPass : undefined,
+                interviewerCustomSubject: intSubjToPass || undefined,
+                interviewerCustomBody: intBodyToPass !== null && intBodyToPass !== undefined && intBodyToPass !== '' ? intBodyToPass : undefined
             });
             setMailPreview(res.data);
             setSendMailForm(prev => ({
                 ...prev,
                 customSubject: prev.customSubject !== '' ? prev.customSubject : (res.data?.rawSubject || res.data?.subject || ''),
-                customHtmlBody: prev.customHtmlBody !== '' ? prev.customHtmlBody : (res.data?.rawBody || res.data?.htmlBody || '')
+                customHtmlBody: prev.customHtmlBody !== null ? prev.customHtmlBody : (res.data?.rawBody || ''),
+                interviewerCustomSubject: prev.interviewerCustomSubject !== '' ? prev.interviewerCustomSubject : (res.data?.rawInterviewerSubject || res.data?.interviewerSubject || ''),
+                interviewerCustomBody: prev.interviewerCustomBody !== null ? prev.interviewerCustomBody : (res.data?.rawInterviewerBody || '')
             }));
         } catch (error) {
             console.error('Error fetching mail preview:', error);
         } finally {
             setPreviewLoading(false);
         }
-    }, [candidateId, sendMailForm.customFields, sendMailForm.customHtmlBody, sendMailForm.customSubject]);
+    }, [
+        candidateId,
+        sendMailForm.customFields,
+        sendMailForm.customHtmlBody,
+        sendMailForm.customSubject,
+        sendMailForm.interviewerCustomBody,
+        sendMailForm.interviewerCustomSubject
+    ]);
 
     useEffect(() => {
         if (!sendingMailRound) return;
@@ -377,11 +402,22 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                 sendMailForm.emailTemplateId,
                 sendMailForm.customFields,
                 sendMailForm.customSubject,
-                sendMailForm.customHtmlBody
+                sendMailForm.customHtmlBody,
+                sendMailForm.interviewerCustomSubject,
+                sendMailForm.interviewerCustomBody
             );
         }, 350);
         return () => clearTimeout(timer);
-    }, [fetchMailPreview, sendMailForm.customFields, sendMailForm.customHtmlBody, sendMailForm.customSubject, sendMailForm.emailTemplateId, sendingMailRound]);
+    }, [
+        fetchMailPreview,
+        sendMailForm.customFields,
+        sendMailForm.customHtmlBody,
+        sendMailForm.customSubject,
+        sendMailForm.emailTemplateId,
+        sendMailForm.interviewerCustomBody,
+        sendMailForm.interviewerCustomSubject,
+        sendingMailRound
+    ]);
 
     const openSendMailModal = useCallback(async (round) => {
         setSendingMailRound(round);
@@ -412,11 +448,13 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
             bcc: round.bcc || '',
             customFields: initialCustomFields,
             customSubject: '',
-            customHtmlBody: '',
+            customHtmlBody: null,
+            interviewerCustomSubject: '',
+            interviewerCustomBody: null,
             sendCandidateEmail: true,
             sendInterviewerEmail: true
         });
-        fetchMailPreview(round._id, initialTpl, initialCustomFields);
+        fetchMailPreview(round._id, initialTpl, initialCustomFields, '', '', '', '');
     }, [fetchMailPreview, fetchSenderOptions, selectedEmailAccountId, senderOptions]);
 
     const handleSendRoundEmail = useCallback(async () => {
@@ -435,6 +473,8 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                 customFields: Array.isArray(sendMailForm.customFields) ? sendMailForm.customFields.filter(f => f.key && f.key.trim()) : [],
                 customSubject: sendMailForm.customSubject || undefined,
                 customHtmlBody: sendMailForm.customHtmlBody || undefined,
+                interviewerCustomSubject: sendMailForm.interviewerCustomSubject || undefined,
+                interviewerCustomBody: sendMailForm.interviewerCustomBody || undefined,
                 sendCandidateEmail: sendMailForm.sendCandidateEmail !== false,
                 sendInterviewerEmail: sendMailForm.sendInterviewerEmail !== false
             });
@@ -1335,7 +1375,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                     <div>
                                         <label className="block text-xs font-medium text-slate-500 mb-1">Assign After Stage</label>
                                         <select
-                                            value={newRound.assignAfterStage || 'Shortlisted'}
+                                            value={newRound.assignAfterStage || defaultAssignAfterStage}
                                             onChange={(e) => setNewRound({ ...newRound, assignAfterStage: e.target.value })}
                                             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
                                         >
@@ -2309,8 +2349,8 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
 
             {/* Send Interview Round Mail Modal */}
             {sendingMailRound && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-4 pt-12 overflow-y-auto">
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-5xl lg:max-w-6xl w-full p-6 space-y-5 my-8">
+                <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-3 pt-6 sm:p-6 overflow-y-auto">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-[94vw] xl:max-w-[1440px] w-full p-6 space-y-5 my-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div>
                                 <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
@@ -2344,8 +2384,8 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                             value={sendMailForm.emailTemplateId}
                                             onChange={(e) => {
                                                 const tplId = e.target.value;
-                                                setSendMailForm(prev => ({ ...prev, emailTemplateId: tplId, customSubject: '', customHtmlBody: '' }));
-                                                fetchMailPreview(sendingMailRound._id, tplId);
+                                                setSendMailForm(prev => ({ ...prev, emailTemplateId: tplId, customSubject: '', customHtmlBody: null }));
+                                                fetchMailPreview(sendingMailRound._id, tplId, null, '', '');
                                             }}
                                             className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-500 font-medium text-slate-700"
                                         >
@@ -2494,20 +2534,73 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                     </div>
                                 </div>
 
-                                {/* Candidate-Specific Email Customization Editor */}
+                                {/* Candidate & Interviewer Email Customization Editor */}
                                 <div className="bg-white p-4 rounded-xl border border-indigo-200 space-y-3 shadow-xs">
-                                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                                        <span className="font-bold text-indigo-900 text-xs flex items-center gap-1.5">
-                                            <Edit3 size={14} className="text-indigo-600" /> Edit Content for this Candidate
-                                        </span>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-bold text-indigo-900 text-xs flex items-center gap-1.5">
+                                                <Edit3 size={14} className="text-indigo-600" />
+                                                {previewRecipientTab === 'interviewer' ? 'Edit Content for Interviewer(s)' : 'Edit Content for this Candidate'}
+                                            </span>
+                                            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewRecipientTab('candidate')}
+                                                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                                                        previewRecipientTab === 'candidate'
+                                                            ? 'bg-indigo-600 text-white shadow-2xs'
+                                                            : 'text-slate-600 hover:text-slate-900'
+                                                    }`}
+                                                >
+                                                    Candidate Mail
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewRecipientTab('interviewer')}
+                                                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                                                        previewRecipientTab === 'interviewer'
+                                                            ? 'bg-indigo-600 text-white shadow-2xs'
+                                                            : 'text-slate-600 hover:text-slate-900'
+                                                    }`}
+                                                >
+                                                    Interviewer Mail
+                                                </button>
+                                            </div>
+                                        </div>
                                         <button
                                             type="button"
                                             onClick={() => {
-                                                setSendMailForm(prev => ({
-                                                    ...prev,
-                                                    customSubject: mailPreview?.rawSubject || mailPreview?.subject || '',
-                                                    customHtmlBody: mailPreview?.rawBody || mailPreview?.htmlBody || ''
-                                                }));
+                                                if (previewRecipientTab === 'interviewer') {
+                                                    setSendMailForm(prev => ({
+                                                        ...prev,
+                                                        interviewerCustomSubject: '',
+                                                        interviewerCustomBody: null
+                                                    }));
+                                                    fetchMailPreview(
+                                                        sendingMailRound._id,
+                                                        sendMailForm.emailTemplateId,
+                                                        sendMailForm.customFields,
+                                                        null,
+                                                        null,
+                                                        '',
+                                                        ''
+                                                    );
+                                                } else {
+                                                    setSendMailForm(prev => ({
+                                                        ...prev,
+                                                        customSubject: '',
+                                                        customHtmlBody: null
+                                                    }));
+                                                    fetchMailPreview(
+                                                        sendingMailRound._id,
+                                                        sendMailForm.emailTemplateId,
+                                                        sendMailForm.customFields,
+                                                        '',
+                                                        '',
+                                                        null,
+                                                        null
+                                                    );
+                                                }
                                                 toast.success('Reset to default template');
                                             }}
                                             className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline"
@@ -2516,27 +2609,55 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                         </button>
                                     </div>
 
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-700 mb-1">Subject Line</label>
-                                        <input
-                                            type="text"
-                                            value={sendMailForm.customSubject !== '' ? sendMailForm.customSubject : (mailPreview?.rawSubject || mailPreview?.subject || '')}
-                                            onChange={(e) => setSendMailForm(prev => ({ ...prev, customSubject: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                                            placeholder="Enter customized email subject line..."
-                                        />
-                                    </div>
+                                    {previewRecipientTab === 'interviewer' ? (
+                                        <>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">Interviewer Email Subject Line</label>
+                                                <input
+                                                    type="text"
+                                                    value={sendMailForm.interviewerCustomSubject !== '' ? sendMailForm.interviewerCustomSubject : (mailPreview?.rawInterviewerSubject || mailPreview?.interviewerSubject || '')}
+                                                    onChange={(e) => setSendMailForm(prev => ({ ...prev, interviewerCustomSubject: e.target.value }))}
+                                                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                                    placeholder="Enter customized interviewer email subject line..."
+                                                />
+                                            </div>
 
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-700 mb-1">Email Body Content (Template Placeholders Supported)</label>
-                                        <textarea
-                                            rows={8}
-                                            value={sendMailForm.customHtmlBody !== '' ? sendMailForm.customHtmlBody : (mailPreview?.rawBody || mailPreview?.htmlBody || '')}
-                                            onChange={(e) => setSendMailForm(prev => ({ ...prev, customHtmlBody: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-mono text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 leading-relaxed"
-                                            placeholder="Enter customized email body..."
-                                        />
-                                    </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">Interviewer Email Body Content (Plain Text &amp; Placeholders Supported)</label>
+                                                <textarea
+                                                    rows={16}
+                                                    value={sendMailForm.interviewerCustomBody !== null ? sendMailForm.interviewerCustomBody : (mailPreview?.rawInterviewerBody || '')}
+                                                    onChange={(e) => setSendMailForm(prev => ({ ...prev, interviewerCustomBody: e.target.value }))}
+                                                    className="w-full min-h-[340px] px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 leading-relaxed whitespace-pre-wrap resize-y"
+                                                    placeholder="Write plain text interviewer email body..."
+                                                />
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">Subject Line</label>
+                                                <input
+                                                    type="text"
+                                                    value={sendMailForm.customSubject !== '' ? sendMailForm.customSubject : (mailPreview?.rawSubject || mailPreview?.subject || '')}
+                                                    onChange={(e) => setSendMailForm(prev => ({ ...prev, customSubject: e.target.value }))}
+                                                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                                    placeholder="Enter customized email subject line..."
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">Email Body Content (Plain Text &amp; Placeholders Supported)</label>
+                                                <textarea
+                                                    rows={16}
+                                                    value={sendMailForm.customHtmlBody !== null ? sendMailForm.customHtmlBody : (mailPreview?.rawBody || '')}
+                                                    onChange={(e) => setSendMailForm(prev => ({ ...prev, customHtmlBody: e.target.value }))}
+                                                    className="w-full min-h-[340px] px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 leading-relaxed whitespace-pre-wrap resize-y"
+                                                    placeholder="Write plain text email body..."
+                                                />
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                             </div>
 
@@ -2593,12 +2714,12 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                                 </div>
 
                                                 {/* Live Email Body Preview Frame */}
-                                                <div className="bg-white p-4 rounded-xl border border-slate-200 max-h-[460px] overflow-y-auto shadow-xs">
+                                                <div className="bg-white p-4 rounded-xl border border-slate-200 max-h-[620px] overflow-y-auto shadow-xs">
                                                     <span className="font-bold text-slate-400 block text-[10px] uppercase tracking-wider mb-2 border-b pb-1">
                                                         Compiled Candidate Email Body:
                                                     </span>
                                                     <div
-                                                        className="prose prose-xs max-w-none text-slate-700 leading-relaxed whitespace-pre-wrap"
+                                                        className="prose prose-xs max-w-none text-slate-700 leading-relaxed"
                                                         dangerouslySetInnerHTML={{ __html: mailPreview.htmlBody }}
                                                     />
                                                 </div>
@@ -2628,12 +2749,12 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                                 </div>
 
                                                 {/* Live Email Body Preview Frame */}
-                                                <div className="bg-white p-4 rounded-xl border border-slate-200 max-h-[460px] overflow-y-auto shadow-xs">
+                                                <div className="bg-white p-4 rounded-xl border border-slate-200 max-h-[620px] overflow-y-auto shadow-xs">
                                                     <span className="font-bold text-slate-400 block text-[10px] uppercase tracking-wider mb-2 border-b pb-1">
                                                         Compiled Interviewer Assignment Notice:
                                                     </span>
                                                     <div
-                                                        className="prose prose-xs max-w-none text-slate-700 leading-relaxed whitespace-pre-wrap"
+                                                        className="prose prose-xs max-w-none text-slate-700 leading-relaxed"
                                                         dangerouslySetInnerHTML={{ __html: mailPreview.interviewerHtmlBody }}
                                                     />
                                                 </div>

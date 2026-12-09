@@ -17,6 +17,7 @@ import BulkTransferModal from '@/features/talent-acquisition/components/BulkTran
 import MassInterviewScheduleModal from '@/features/talent-acquisition/components/MassInterviewScheduleModal';
 import { canViewTACandidateDetails } from '@/config/accessPolicies';
 import EditableBadge from '@/features/talent-acquisition/components/EditableBadge';
+import TenantSourcingBar from '@/features/talent-acquisition/components/TenantSourcingBar';
 
 
 const TOTAL_CANDIDATE_CARD_KEY = 'total_candidates';
@@ -277,6 +278,11 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const [dateFilterField, setDateFilterField] = useState('');
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
+    const [filterSubmittedByTenant, setFilterSubmittedByTenant] = useState('All');
+    const [filterDuplicatesOnly, setFilterDuplicatesOnly] = useState(false);
+    const [tenantSummary, setTenantSummary] = useState([]);
+    const [duplicateSummary, setDuplicateSummary] = useState(null);
+    const [deletingBulk, setDeletingBulk] = useState(false);
     const [pulledByUsers, setPulledByUsers] = useState([]);
     const [actionLoadingId, setActionLoadingId] = useState('');
     const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
@@ -338,6 +344,12 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.candidate.edit')
         || hasAnalyticsCandidateAccess);
+    const canDeleteCandidates = !isSharedViewOnly && (isAdmin
+        || user?.permissions?.includes('*')
+        || user?.permissions?.includes('ta.delete')
+        || user?.permissions?.includes('ta.candidate.manage.assigned')
+        || user?.permissions?.includes('ta.candidate.manage.all')
+        || user?.permissions?.includes('ta.candidate.edit'));
     const canMakeDecisions = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('ta.edit')
         || user?.permissions?.includes('ta.candidate.manage.assigned')
@@ -419,6 +431,8 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
             if (dateTo) params.endDate = dateTo;
             const response = await api.get(`/ta/candidates/${hiringRequest._id}`, { params });
             setCandidates(response.data?.candidates || []);
+            setTenantSummary(Array.isArray(response.data?.tenantSummary) ? response.data.tenantSummary : []);
+            setDuplicateSummary(response.data?.duplicateSummary || null);
         } catch (error) {
             console.error('Failed to fetch dynamic candidates:', error);
             toast.error(error.response?.data?.message || 'Failed to load candidates');
@@ -610,6 +624,9 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
             const matchesPulledBy = pulledByFilter === 'All' || String(candidate.profilePulledBy || '').trim() === pulledByFilter;
             const matchesUploadedBy = uploadedByFilter === 'All' || getCandidateUploadedByName(candidate) === uploadedByFilter;
             const matchesUploadType = uploadTypeFilter === 'All' || getCandidateUploadType(candidate) === uploadTypeFilter;
+            const matchesTenant = filterSubmittedByTenant === 'All'
+                || String(candidate.submittedByCompanyId || hiringRequest?.companyId || '') === String(filterSubmittedByTenant);
+            const matchesDuplicate = !filterDuplicatesOnly || Boolean(candidate.isDuplicateEntry);
             let matchesInterviewSub = true;
             if (interviewSubStatusFilter !== 'All') {
                 const rounds = candidate.interviewRounds || [];
@@ -624,12 +641,17 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                 else if (norm === 'left in between') matchesInterviewSub = targetRounds.some(r => ['left in between', 'lib'].includes(String(r.status || '').trim()));
                 else if (norm === 'pending') matchesInterviewSub = targetRounds.some(r => !['passed', 'pass', 'shortlisted', 'failed', 'fail', 'rejected', 'did not turn up', 'did not turnup', 'skipped', 'no show', 'dntu', 'left in between', 'lib'].includes(String(r.status || '').trim()));
             }
-            return matchesSearch && matchesStatus && matchesDecision && matchesPulledBy && matchesUploadedBy && matchesUploadType && matchesInterviewSub;
+            return matchesSearch && matchesStatus && matchesDecision && matchesPulledBy && matchesUploadedBy && matchesUploadType && matchesTenant && matchesDuplicate && matchesInterviewSub;
         })
-    ), [activePhase, debouncedSearch, decisionFilter, filterInterviewRound, interviewSubStatusFilter, phaseCandidates, pulledByFilter, statusFilter, uploadedByFilter, uploadTypeFilter]);
+    ), [activePhase, debouncedSearch, decisionFilter, filterDuplicatesOnly, filterInterviewRound, filterSubmittedByTenant, hiringRequest?.companyId, interviewSubStatusFilter, phaseCandidates, pulledByFilter, statusFilter, uploadedByFilter, uploadTypeFilter]);
 
     const sortedCandidates = useMemo(() => {
-        if (!sortColumn) return filteredCandidates;
+        if (!sortColumn) {
+            if (!filterDuplicatesOnly) return filteredCandidates;
+            return [...filteredCandidates].sort((a, b) => (
+                String(a.duplicateGroupKey || '').localeCompare(String(b.duplicateGroupKey || ''))
+            ));
+        }
         return [...filteredCandidates].sort((a, b) => {
             let valA = '';
             let valB = '';
@@ -828,6 +850,32 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const handleAddNew = useCallback(() => {
         navigate(`/ta/hiring-request/${hiringRequest._id}/add-candidate`);
     }, [hiringRequest._id, navigate]);
+
+    const handleBulkDelete = useCallback(async () => {
+        if (!selectedCandidateIds.length) {
+            toast.error('Please select at least one candidate to delete');
+            return;
+        }
+        if (!window.confirm(`Are you sure you want to delete ${selectedCandidateIds.length} selected candidate(s)?`)) {
+            return;
+        }
+
+        try {
+            setDeletingBulk(true);
+            const res = await api.post('/ta/candidates/bulk-delete', {
+                candidateIds: selectedCandidateIds,
+                hiringRequestId: hiringRequest._id
+            });
+            toast.success(res.data?.message || `${selectedCandidateIds.length} candidate(s) deleted`);
+            setSelectedCandidateIds([]);
+            await fetchCandidates(true);
+        } catch (error) {
+            console.error('Error bulk deleting candidates:', error);
+            toast.error(error.response?.data?.message || 'Failed to delete selected candidates');
+        } finally {
+            setDeletingBulk(false);
+        }
+    }, [fetchCandidates, hiringRequest._id, selectedCandidateIds]);
 
     const toggleCandidateSelection = useCallback((candidateId) => {
         setSelectedCandidateIds((prev) => (
@@ -1889,6 +1937,26 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                 </div>
             )}
 
+            <TenantSourcingBar
+                isOwner={Boolean(hiringRequest?.isOwner !== false && !hiringRequest?.isShared)}
+                tenantSummary={tenantSummary}
+                duplicateSummary={duplicateSummary}
+                selectedTenantId={filterSubmittedByTenant}
+                onSelectTenant={(tenantId) => {
+                    setFilterSubmittedByTenant(tenantId);
+                    setPage(1);
+                }}
+                duplicatesOnly={filterDuplicatesOnly}
+                onToggleDuplicatesOnly={() => {
+                    setFilterDuplicatesOnly((prev) => !prev);
+                    setPage(1);
+                }}
+                selectedCandidateIds={selectedCandidateIds}
+                canDeleteCandidates={canDeleteCandidates}
+                onBulkDelete={handleBulkDelete}
+                deletingBulk={deletingBulk}
+            />
+
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div ref={filtersScrollRef} className="flex-1 overflow-x-auto">
@@ -2199,6 +2267,24 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                                 <div>
                                                     <div className="text-xs font-semibold text-slate-900">{candidate.candidateName}</div>
                                                     <div className="text-[11px] text-slate-500">{candidate.email}</div>
+                                                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                                                        {candidate.submittedByTenant && (!candidate.submittedByTenant.isOwner || candidate.isDuplicateEntry) && (
+                                                            <span
+                                                                className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[9px] font-bold border ${
+                                                                    candidate.submittedByTenant.isOwner
+                                                                        ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                                                        : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                                                }`}
+                                                            >
+                                                                {candidate.submittedByTenant.isOwner ? `Owner: ${candidate.submittedByTenant.name}` : `Tenant: ${candidate.submittedByTenant.name}`}
+                                                            </span>
+                                                        )}
+                                                        {candidate.isDuplicateEntry && (
+                                                            <span className="inline-flex w-fit items-center rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800 border border-amber-300">
+                                                                Duplicate ({candidate.duplicateGroupSize || 2})
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 align-top">

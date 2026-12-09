@@ -35,7 +35,7 @@ const Layout = () => {
     const [birthdayEmployeeName, setBirthdayEmployeeName] = useState('');
     const location = useLocation();
     const timerRef = useRef(null);
-    const { user } = useAuth();
+    const { user, refreshProfile } = useAuth();
     const isMountedRef = useRef(true);
 
     useEffect(() => {
@@ -90,6 +90,24 @@ const Layout = () => {
             isActive = false;
         };
     }, [user?._id]);
+
+    useEffect(() => {
+        const companyId = user?.company?._id || user?.companyId;
+        if (!companyId) return;
+
+        const handleModulesUpdated = (payload) => {
+            if (String(payload?.companyId || '') === String(companyId)) {
+                refreshProfile().catch((err) => {
+                    console.error('Failed to refresh profile after module update:', err);
+                });
+            }
+        };
+
+        socket.on('company:modules_updated', handleModulesUpdated);
+        return () => {
+            socket.off('company:modules_updated', handleModulesUpdated);
+        };
+    }, [user?.company?._id, user?.companyId, refreshProfile]);
 
     useEffect(() => {
         // Show progress bar on route change
