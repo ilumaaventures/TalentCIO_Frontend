@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BriefcaseBusiness, Building2, Loader, ShieldCheck, Users, UserSquare2, Search, X } from 'lucide-react';
+import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
 import Skeleton from '@/components/ui/Skeleton';
@@ -87,7 +88,63 @@ const formatUserName = (user) => {
     return `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Unassigned';
 };
 
+const formatRequestCreatedDate = (value) => {
+    if (!value) return '-';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '-' : format(date, 'dd MMM yyyy');
+};
+
 const normalizeClientName = (value) => String(value || '').trim().toLowerCase();
+
+const getUserAssignedRequestsCoverage = (targetUser, requestsList = []) => {
+    if (!targetUser) {
+        return {
+            assignedRequests: [],
+            directAssignedRequests: [],
+            clientAssignedRequests: []
+        };
+    }
+
+    const normalizedUserId = String(targetUser._id);
+    const includesUser = (list = []) => list.some((entry) => String(entry?._id || entry) === normalizedUserId);
+    const assignedClientNames = new Set(
+        (Array.isArray(targetUser.taAssignedClients) ? targetUser.taAssignedClients : [])
+            .map(normalizeClientName)
+            .filter(Boolean)
+    );
+
+    return requestsList.reduce((coverage, request) => {
+        const hasDirectAssignment = includesUser(request.assignedUsers || []);
+        const hasClientAssignment = assignedClientNames.has(normalizeClientName(request.client));
+
+        if (!hasDirectAssignment && !hasClientAssignment) {
+            return coverage;
+        }
+
+        const enrichedRequest = {
+            ...request,
+            accessReason: hasDirectAssignment && hasClientAssignment
+                ? 'Direct + client'
+                : hasDirectAssignment
+                    ? 'Direct requisition'
+                    : 'Client assignment'
+        };
+
+        coverage.assignedRequests.push(enrichedRequest);
+        if (hasDirectAssignment) {
+            coverage.directAssignedRequests.push(enrichedRequest);
+        }
+        if (hasClientAssignment) {
+            coverage.clientAssignedRequests.push(enrichedRequest);
+        }
+
+        return coverage;
+    }, {
+        assignedRequests: [],
+        directAssignedRequests: [],
+        clientAssignedRequests: []
+    });
+};
 
 const AccessUserList = ({ title, users = [], emptyLabel }) => (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -122,6 +179,7 @@ const AccessRequestList = ({ title, requests = [], emptyLabel }) => (
                         <p className="text-sm font-semibold text-slate-800">{request.title}</p>
                         <p className="mt-1 text-xs text-slate-500">
                             {request.requestId} • {request.client || 'No client'}
+                            {request.createdAt ? ` • Created ${formatRequestCreatedDate(request.createdAt)}` : ''}
                         </p>
                         {request.accessReason ? (
                             <span className="mt-2 inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
@@ -134,6 +192,34 @@ const AccessRequestList = ({ title, requests = [], emptyLabel }) => (
         ) : (
             <p className="mt-2 text-sm font-medium text-slate-500">{emptyLabel}</p>
         )}
+    </div>
+);
+
+const RequisitionSnapshotCard = ({ request }) => (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="flex items-start justify-between gap-4">
+            <div>
+                <p className="text-sm font-bold text-slate-900">{request.title}</p>
+                <p className="text-xs text-slate-500">
+                    {request.requestId} • {request.client || 'No client'}
+                    {request.createdAt ? ` • Created ${formatRequestCreatedDate(request.createdAt)}` : ''}
+                </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                {request.status}
+            </span>
+        </div>
+        {request.accessReason ? (
+            <span className="mt-2 inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                {request.accessReason}
+            </span>
+        ) : null}
+        <div className="mt-3 grid gap-2 text-sm text-slate-600">
+            <p><span className="font-semibold text-slate-700">Hiring Manager:</span> {formatUserName(request.ownership?.hiringManager)}</p>
+            <p><span className="font-semibold text-slate-700">Assigned Users:</span> {(request.assignedUsers || []).length}</p>
+            <p><span className="font-semibold text-slate-700">Analytics Viewers:</span> {(request.analyticsViewers || []).length}</p>
+            <p><span className="font-semibold text-slate-700">Interview Panel:</span> {(request.ownership?.interviewPanel || []).length}</p>
+        </div>
     </div>
 );
 
@@ -160,6 +246,7 @@ const TAAccessSettings = () => {
     const [selectedRequestId, setSelectedRequestId] = useState('');
     const [selectedClientName, setSelectedClientName] = useState('');
     const [selectedUserId, setSelectedUserId] = useState('');
+    const [overviewSelectedUserId, setOverviewSelectedUserId] = useState('');
     const [clientAssignedUserIdsDraft, setClientAssignedUserIdsDraft] = useState([]);
     const [requestAccessDraft, setRequestAccessDraft] = useState({
         assignedUsers: [],
@@ -353,6 +440,16 @@ const TAAccessSettings = () => {
         [filteredUsers, selectedUserId, users]
     );
 
+    const overviewSelectedUser = useMemo(
+        () => users.find((user) => user._id === overviewSelectedUserId) || null,
+        [users, overviewSelectedUserId]
+    );
+
+    const overviewAssignedRequests = useMemo(
+        () => getUserAssignedRequestsCoverage(overviewSelectedUser, requests).assignedRequests,
+        [overviewSelectedUser, requests]
+    );
+
     const userCoverage = useMemo(() => {
         if (!selectedUser) {
             return {
@@ -368,42 +465,7 @@ const TAAccessSettings = () => {
 
         const normalizedUserId = String(selectedUser._id);
         const includesUser = (list = []) => list.some((entry) => String(entry?._id || entry) === normalizedUserId);
-        const assignedClientNames = new Set(
-            (Array.isArray(selectedUser.taAssignedClients) ? selectedUser.taAssignedClients : [])
-                .map(normalizeClientName)
-                .filter(Boolean)
-        );
-        const assignedRequests = requests.reduce((coverage, request) => {
-            const hasDirectAssignment = includesUser(request.assignedUsers || []);
-            const hasClientAssignment = assignedClientNames.has(normalizeClientName(request.client));
-
-            if (!hasDirectAssignment && !hasClientAssignment) {
-                return coverage;
-            }
-
-            const enrichedRequest = {
-                ...request,
-                accessReason: hasDirectAssignment && hasClientAssignment
-                    ? 'Direct + client'
-                    : hasDirectAssignment
-                        ? 'Direct requisition'
-                        : 'Client assignment'
-            };
-
-            coverage.assignedRequests.push(enrichedRequest);
-            if (hasDirectAssignment) {
-                coverage.directAssignedRequests.push(enrichedRequest);
-            }
-            if (hasClientAssignment) {
-                coverage.clientAssignedRequests.push(enrichedRequest);
-            }
-
-            return coverage;
-        }, {
-            assignedRequests: [],
-            directAssignedRequests: [],
-            clientAssignedRequests: []
-        });
+        const assignedRequests = getUserAssignedRequestsCoverage(selectedUser, requests);
 
         return {
             assignedRequests: assignedRequests.assignedRequests,
@@ -627,50 +689,67 @@ const TAAccessSettings = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 bg-white">
-                                    {users.slice(0, 12).map((user) => (
-                                        <tr key={user._id}>
-                                            <td className="px-4 py-3">
-                                                <p className="font-semibold text-slate-800">{formatUserName(user)}</p>
-                                                <p className="text-xs text-slate-500">{user.email}</p>
-                                            </td>
-                                            <td className="px-4 py-3 text-sm text-slate-600">{user.roles.join(', ') || '-'}</td>
-                                            <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.assignedRequests}</td>
-                                            <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.clientAssignments || 0}</td>
-                                            <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.hiringManagerOn}</td>
-                                            <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.analyticsViewerOn}</td>
-                                            <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.interviewRoundsAssigned}</td>
-                                        </tr>
-                                    ))}
+                                    {users.slice(0, 12).map((user) => {
+                                        const isSelected = overviewSelectedUser?._id === user._id;
+                                        return (
+                                            <tr
+                                                key={user._id}
+                                                onClick={() => setOverviewSelectedUserId((current) => (current === user._id ? '' : user._id))}
+                                                className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
+                                            >
+                                                <td className="px-4 py-3">
+                                                    <p className="font-semibold text-slate-800">{formatUserName(user)}</p>
+                                                    <p className="text-xs text-slate-500">{user.email}</p>
+                                                </td>
+                                                <td className="px-4 py-3 text-sm text-slate-600">{user.roles.join(', ') || '-'}</td>
+                                                <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.assignedRequests}</td>
+                                                <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.clientAssignments || 0}</td>
+                                                <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.hiringManagerOn}</td>
+                                                <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.analyticsViewerOn}</td>
+                                                <td className="px-4 py-3 text-sm font-semibold text-slate-700">{user.interviewRoundsAssigned}</td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>
                     </SectionCard>
 
                     <SectionCard
-                        title="Requisition Access Snapshot"
-                        description="Quick view of the current access shape across the latest requisitions."
+                        title={overviewSelectedUser ? `${formatUserName(overviewSelectedUser)} — Assigned Requisitions` : 'Requisition Access Snapshot'}
+                        description={overviewSelectedUser
+                            ? `Showing ${overviewAssignedRequests.length} assigned requisition${overviewAssignedRequests.length === 1 ? '' : 's'} for ${formatUserName(overviewSelectedUser)}.`
+                            : 'Quick view of the current access shape across the latest requisitions.'}
+                        actions={overviewSelectedUser ? (
+                            <button
+                                type="button"
+                                onClick={() => setOverviewSelectedUserId('')}
+                                className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                                Show Snapshot
+                            </button>
+                        ) : null}
+                        bodyClassName={overviewSelectedUser ? 'scrollbar-subtle max-h-[calc(100vh-15rem)] overflow-y-auto pr-2' : ''}
                     >
-                        <div className="space-y-3">
-                            {requests.slice(0, 8).map((request) => (
-                                <div key={request._id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                    <div className="flex items-start justify-between gap-4">
-                                        <div>
-                                            <p className="text-sm font-bold text-slate-900">{request.title}</p>
-                                            <p className="text-xs text-slate-500">{request.requestId} • {request.client || 'No client'}</p>
-                                        </div>
-                                        <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
-                                            {request.status}
-                                        </span>
-                                    </div>
-                                    <div className="mt-3 grid gap-2 text-sm text-slate-600">
-                                        <p><span className="font-semibold text-slate-700">Hiring Manager:</span> {formatUserName(request.ownership?.hiringManager)}</p>
-                                        <p><span className="font-semibold text-slate-700">Assigned Users:</span> {(request.assignedUsers || []).length}</p>
-                                        <p><span className="font-semibold text-slate-700">Analytics Viewers:</span> {(request.analyticsViewers || []).length}</p>
-                                        <p><span className="font-semibold text-slate-700">Interview Panel:</span> {(request.ownership?.interviewPanel || []).length}</p>
-                                    </div>
+                        {overviewSelectedUser ? (
+                            overviewAssignedRequests.length === 0 ? (
+                                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+                                    No requisitions are assigned to {formatUserName(overviewSelectedUser)}.
                                 </div>
-                            ))}
-                        </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {overviewAssignedRequests.map((request) => (
+                                        <RequisitionSnapshotCard key={request._id} request={request} />
+                                    ))}
+                                </div>
+                            )
+                        ) : (
+                            <div className="space-y-3">
+                                {requests.slice(0, 8).map((request) => (
+                                    <RequisitionSnapshotCard key={request._id} request={request} />
+                                ))}
+                            </div>
+                        )}
                     </SectionCard>
                 </div>
             )}
@@ -862,6 +941,11 @@ const TAAccessSettings = () => {
                                             ) : null}
                                         </div>
                                         <p className="mt-1 text-xs text-slate-500">{request.requestId} • {request.client || 'No client'}</p>
+                                        {request.createdAt ? (
+                                            <p className="mt-1 text-[11px] font-medium text-slate-400">
+                                                Created {formatRequestCreatedDate(request.createdAt)}
+                                            </p>
+                                        ) : null}
                                         <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500">
                                             <span>{(request.assignedUsers || []).length} assigned</span>
                                             <span>{(request.analyticsViewers || []).length} analytics</span>
@@ -892,7 +976,7 @@ const TAAccessSettings = () => {
                             <p className="text-sm text-slate-500">Select a requisition to begin.</p>
                         ) : (
                             <div className="space-y-6">
-                                <div className="grid gap-4 md:grid-cols-2">
+                                <div className="grid gap-4 md:grid-cols-3">
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                             {selectedRequest.isShared ? 'Share Mode' : 'Hiring Manager'}
@@ -906,6 +990,12 @@ const TAAccessSettings = () => {
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Candidate Coverage</p>
                                         <p className="mt-2 text-sm font-semibold text-slate-800">{selectedRequest.candidateCount || 0} candidates • {selectedRequest.interviewRoundsCount || 0} interview rounds</p>
+                                    </div>
+                                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Created Date</p>
+                                        <p className="mt-2 text-sm font-semibold text-slate-800">
+                                            {formatRequestCreatedDate(selectedRequest.createdAt)}
+                                        </p>
                                     </div>
                                 </div>
 

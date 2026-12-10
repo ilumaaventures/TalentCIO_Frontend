@@ -450,35 +450,15 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     useEffect(() => {
         const fetchPulledByUsers = async () => {
             try {
-                const response = await api.get('/admin/users', { params: { active: true } });
-                const fetchedUsers = response.data?.success
-                    ? (response.data.data || [])
-                    : (Array.isArray(response.data) ? response.data : []);
+                const response = await api.get('/ta/pulled-called-by');
+                const fetchedUsers = Array.isArray(response.data)
+                    ? response.data
+                    : (Array.isArray(response.data?.data) ? response.data.data : []);
 
-                const filteredUsers = fetchedUsers.filter((candidateUser) => {
-                    if (candidateUser?.isActive === false) {
-                        return false;
-                    }
-                    const roleNames = candidateUser.roles?.map((role) => role.name) || [];
-                    if (roleNames.includes('Admin')) {
-                        return true;
-                    }
-
-                    return (candidateUser.roles || []).some((role) => (
-                        Array.isArray(role.permissions) && role.permissions
-                            .map((permission) => (typeof permission === 'string' ? permission : permission.key))
-                            .some((key) => (
-                                key === '*'
-                                || key === 'ta.create'
-                                || key === 'ta.candidate.manage.assigned'
-                                || key === 'ta.candidate.manage.all'
-                            ))
-                    ));
-                });
-
-                setPulledByUsers(filteredUsers);
+                setPulledByUsers(fetchedUsers.filter((candidateUser) => candidateUser?.isActive !== false));
             } catch (error) {
                 console.error('Failed to fetch pulled-by users for dynamic phase filter:', error);
+                setPulledByUsers([]);
             }
         };
 
@@ -1145,12 +1125,19 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
             };
 
             let requisitionData = hiringRequest || {};
+            let interviewerUsers = [];
             let softSkillsFromReq = [];
             let techSkillsFromReq = [];
 
             try {
-                const requisitionResponse = await api.get(`/ta/hiring-request/${hiringRequest._id}`);
+                const [requisitionResponse, interviewerResponse] = await Promise.all([
+                    api.get(`/ta/hiring-request/${hiringRequest._id}`),
+                    api.get('/ta/interviewers').catch(() => ({ data: [] }))
+                ]);
                 requisitionData = requisitionResponse.data || hiringRequest || {};
+                interviewerUsers = Array.isArray(interviewerResponse.data)
+                    ? interviewerResponse.data
+                    : (Array.isArray(interviewerResponse.data?.data) ? interviewerResponse.data.data : []);
             } catch (error) {
                 console.error('Failed to fetch requisition details for export:', error);
             }
@@ -1350,7 +1337,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                 return `${u.firstName || ''} ${u.lastName || ''}`.trim();
                             }
                             if (typeof u === 'string') {
-                                const found = pulledByUsers.find(usr => String(usr._id) === String(u));
+                                const found = [...interviewerUsers, ...pulledByUsers].find(usr => String(usr._id) === String(u));
                                 if (found) {
                                     return `${found.firstName || ''} ${found.lastName || ''}`.trim();
                                 }
@@ -1605,13 +1592,13 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                     </button>
                                 )}
 
-                                {Number(activePhaseOrder) === 2 && (
+                                {(Number(activePhaseOrder) === 1 || Number(activePhaseOrder) === 2) && (
                                     <button
                                         type="button"
                                         onClick={() => {
                                             setShowToolbarMenu(false);
                                             if (!selectedCandidateIds || selectedCandidateIds.length === 0) {
-                                                toast.error('Please select at least one Phase 2 candidate to share with client');
+                                                toast.error('Please select at least one candidate to share profiles');
                                                 return;
                                             }
                                             const targetCandidateId = selectedCandidateIds[0];
@@ -1621,14 +1608,14 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                             });
                                         }}
                                         className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                                        title={selectedCandidateIds.length === 0 ? "Select candidate(s) to share with client" : "Share candidate details with client"}
+                                        title={selectedCandidateIds.length === 0 ? "Select candidate(s) to share profiles" : "Share candidate profiles with client"}
                                     >
                                         <span className="flex items-center gap-3">
                                             <span className="rounded-lg bg-teal-50 p-2 text-teal-600">
                                                 <Share2 size={15} />
                                             </span>
                                             <span className="flex flex-col text-left">
-                                                <span className="font-semibold text-slate-800">Share with Client</span>
+                                                <span className="font-semibold text-slate-800">Share Profiles</span>
                                                 <span className="text-[11px] font-normal text-slate-500">Send mail to client</span>
                                             </span>
                                         </span>
@@ -2428,7 +2415,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                                                 <Calendar size={15} className="text-emerald-600" />
                                                                 Schedule Interview
                                                             </button>
-                                                            {(activePhase?.order === 2 || candidate.currentPhaseOrder === 2) && (
+                                                            {(Number(activePhase?.order) === 1 || Number(activePhase?.order) === 2 || Number(candidate.currentPhaseOrder) === 1 || Number(candidate.currentPhaseOrder) === 2) && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => {
@@ -2441,7 +2428,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                                                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
                                                                 >
                                                                     <Share2 size={15} className="text-indigo-600" />
-                                                                    Share with Client
+                                                                    Share Profiles
                                                                 </button>
                                                             )}
                                                             {canManualAdvance && (

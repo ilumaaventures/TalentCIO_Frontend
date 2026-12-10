@@ -179,48 +179,14 @@ const CandidateForm = () => {
 
     const fetchUsers = useCallback(async () => {
         try {
-            const res = await api.get('/admin/users', { params: { active: true } });
-            let fetchedUsers = [];
-            if (res.data?.success) {
-                fetchedUsers = res.data.data || [];
-            } else if (Array.isArray(res.data)) {
-                fetchedUsers = res.data;
-            }
-
-            // Filter active users who can add/manage candidates for TA requisitions or are Admin
-            const filteredUsers = fetchedUsers.filter(u => {
-                if (u?.isActive === false) return false;
-
-                // Check if the user is an Admin
-                const roleNames = u.roles?.map(r => r.name) || [];
-                if (roleNames.includes('Admin')) return true;
-
-                // Check permissions inside roles
-                let hasCandidateAccess = false;
-                if (u.roles && Array.isArray(u.roles)) {
-                    u.roles.forEach(role => {
-                        if (role.permissions && Array.isArray(role.permissions)) {
-                            // Backend populates permissions with { _id, key } so we check 'key'
-                            const keys = role.permissions.map(p => typeof p === 'string' ? p : p.key);
-                            if (
-                                keys.includes('*')
-                                || keys.includes('ta.create')
-                                || keys.includes('ta.candidate.manage.assigned')
-                                || keys.includes('ta.candidate.manage.all')
-                                || keys.includes('ta.analytics.assigned')
-                                || keys.includes('ta.analytics.global')
-                            ) {
-                                hasCandidateAccess = true;
-                            }
-                        }
-                    });
-                }
-                return hasCandidateAccess;
-            });
-
-            setUsers(filteredUsers);
+            const res = await api.get('/ta/pulled-called-by');
+            const fetchedUsers = Array.isArray(res.data)
+                ? res.data
+                : (Array.isArray(res.data?.data) ? res.data.data : []);
+            setUsers(fetchedUsers.filter(u => u?.isActive !== false));
         } catch (error) {
-            console.error('Failed to fetch users', error);
+            console.error('Failed to fetch Pulled By / Called By users', error);
+            setUsers([]);
         }
     }, []);
 

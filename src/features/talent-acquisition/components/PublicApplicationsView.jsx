@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import {
+    AlertTriangle,
     ArrowRight,
     Award,
     Briefcase,
@@ -168,6 +169,13 @@ const getApplicantProfile = (application, fallbackRequisition = null) => {
     const firstName = rawProfile.firstName || nameParts[0] || '';
     const lastName = rawProfile.lastName || nameParts.slice(1).join(' ') || '';
 
+    const workExperienceFromApp = Array.isArray(application?.workExperience) && application.workExperience.length > 0
+        ? application.workExperience
+        : null;
+    const experienceGaps = Array.isArray(application?.experienceGaps) && application.experienceGaps.length > 0
+        ? application.experienceGaps
+        : (Array.isArray(rawProfile.experienceGaps) ? rawProfile.experienceGaps : []);
+
     return {
         ...rawProfile,
         firstName,
@@ -186,14 +194,17 @@ const getApplicantProfile = (application, fallbackRequisition = null) => {
         location: application?.location?.trim() || rawProfile.location?.trim() || '',
         nationality: application?.nationality?.trim() || rawProfile.nationality?.trim() || '',
         currentCity: rawProfile.currentCity || (application?.coverNote?.includes('Preferred Location:') ? application.coverNote.split('Preferred Location:')[1]?.trim() : ''),
-        workExperience: (rawProfile.workExperience && rawProfile.workExperience.length > 0)
-            ? rawProfile.workExperience
-            : (application?.currentCompany ? [{
-                jobTitle: resolveApplicationPosition(application, fallbackRequisition),
-                companyName: application?.currentCompany,
-                isCurrent: true,
-                description: application?.coverNote || `Applied for position: ${resolveApplicationPosition(application, fallbackRequisition)}`
-            }] : [])
+        workExperience: workExperienceFromApp
+            || ((rawProfile.workExperience && rawProfile.workExperience.length > 0)
+                ? rawProfile.workExperience
+                : (application?.currentCompany ? [{
+                    jobTitle: resolveApplicationPosition(application, fallbackRequisition),
+                    companyName: application?.currentCompany,
+                    isCurrent: true,
+                    description: application?.coverNote || `Applied for position: ${resolveApplicationPosition(application, fallbackRequisition)}`
+                }] : [])),
+        experienceGaps,
+        hasExperienceGap: Boolean(application?.hasExperienceGap || rawProfile.hasExperienceGap || experienceGaps.length > 0)
     };
 };
 
@@ -212,6 +223,23 @@ const formatMonthYear = (month, year) => {
 
     const date = new Date(Number(year), Number(month) - 1, 1);
     return format(date, 'MMM yyyy');
+};
+
+const formatExperienceDate = (dateStr, month, year) => {
+    if (dateStr) {
+        const ymd = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (ymd) {
+            const dt = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+            if (!Number.isNaN(dt.getTime())) {
+                return format(dt, 'dd MMM yyyy');
+            }
+        }
+        const parsed = new Date(dateStr);
+        if (!Number.isNaN(parsed.getTime())) {
+            return format(parsed, 'dd MMM yyyy');
+        }
+    }
+    return formatMonthYear(month, year);
 };
 
 const joinLocation = (profile) => (
@@ -274,6 +302,7 @@ export const ProfileReviewModal = ({ application, onClose, hiringRequest = null,
         ? profile.skills.map((skill) => (typeof skill === 'string' ? { name: skill } : skill)).filter((skill) => skill?.name)
         : [];
     const workExperience = Array.isArray(profile.workExperience) ? profile.workExperience : [];
+    const experienceGaps = Array.isArray(profile.experienceGaps) ? profile.experienceGaps : [];
     const education = Array.isArray(profile.education) ? profile.education : [];
     const certifications = Array.isArray(profile.certifications) ? profile.certifications : [];
     const languages = Array.isArray(profile.languages) ? profile.languages : [];
@@ -481,22 +510,75 @@ export const ProfileReviewModal = ({ application, onClose, hiringRequest = null,
                                             <div key={item._id || `${item.companyName}-${index}`} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                                     <div>
-                                                        <h5 className="font-bold text-slate-900">{item.jobTitle}</h5>
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <h5 className="font-bold text-slate-900">{item.role || item.jobTitle}</h5>
+                                                            {item.isCurrent && (
+                                                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                                                                    Currently Working
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <p className="text-sm font-semibold text-blue-700">{item.companyName}</p>
-                                                        <p className="mt-1 text-xs text-slate-500">
-                                                            {[item.employmentType, item.locationType, item.location].filter(Boolean).join(' - ')}
-                                                        </p>
+                                                        {(item.employmentType || item.locationType || item.location) && (
+                                                            <p className="mt-1 text-xs text-slate-500">
+                                                                {[item.employmentType, item.locationType, item.location].filter(Boolean).join(' - ')}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-500 ring-1 ring-slate-200">
-                                                        {formatMonthYear(item.startMonth, item.startYear) || 'Start'} - {item.isCurrent ? 'Present' : (formatMonthYear(item.endMonth, item.endYear) || 'End')}
+                                                        {formatExperienceDate(item.fromDate, item.startMonth, item.startYear) || 'Start'} - {item.isCurrent ? 'Present' : (formatExperienceDate(item.toDate, item.endMonth, item.endYear) || 'End')}
                                                     </span>
                                                 </div>
                                                 {item.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{item.description}</p>}
-                                                <div className="mt-3">
-                                                    <ChipList items={item.skills} />
-                                                </div>
+                                                {Array.isArray(item.skills) && item.skills.length > 0 && (
+                                                    <div className="mt-3">
+                                                        <ChipList items={item.skills} />
+                                                    </div>
+                                                )}
                                             </div>
                                         ))}
+
+                                        {experienceGaps.length > 0 ? (
+                                            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+                                                <div className="flex items-center gap-2">
+                                                    <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+                                                    <h5 className="text-xs font-black uppercase tracking-wider text-amber-900">
+                                                        Experience Gaps Explained ({experienceGaps.length})
+                                                    </h5>
+                                                </div>
+                                                <div className="space-y-2.5">
+                                                    {experienceGaps.map((gap, idx) => (
+                                                        <div key={`${gap.fromDate}-${gap.toDate}-${idx}`} className="rounded-xl border border-amber-200 bg-white p-3.5 space-y-1.5">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <span className="text-xs font-bold text-slate-900">
+                                                                    {formatExperienceDate(gap.fromDate)} – {formatExperienceDate(gap.toDate)}
+                                                                </span>
+                                                                {gap.durationLabel && (
+                                                                    <span className="rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                                                                        {gap.durationLabel}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {(gap.previousCompany || gap.nextCompany) && (
+                                                                <p className="text-[11px] text-slate-500">
+                                                                    Between <span className="font-semibold text-slate-700">{gap.previousCompany || 'Previous Role'}</span> and{' '}
+                                                                    <span className="font-semibold text-slate-700">{gap.nextCompany || 'Next Role'}</span>
+                                                                </p>
+                                                            )}
+                                                            <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs text-slate-700 whitespace-pre-line">
+                                                                <span className="font-bold text-slate-800">Candidate Explanation: </span>
+                                                                {gap.explanation || 'No explanation provided.'}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ) : workExperience.length >= 2 ? (
+                                            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">
+                                                <CheckCircle size={14} className="shrink-0" />
+                                                No career gaps detected between listed experiences.
+                                            </div>
+                                        ) : null}
                                     </div>
                                 ) : (
                                     <p className="text-sm text-slate-400">No work experience added.</p>
@@ -1058,6 +1140,12 @@ const PublicApplicationsView = ({ hiringRequestId, hiringRequest = null }) => {
                                                     {application.currentCTC && <div>Current: <span className="font-semibold">{application.currentCTC} LPA</span></div>}
                                                     {application.expectedCTC && <div>Expected: <span className="font-semibold">{application.expectedCTC} LPA</span></div>}
                                                     {application.noticePeriod !== undefined && <div>Notice: <span className="font-semibold">{application.noticePeriod}</span></div>}
+                                                    {(application.hasExperienceGap || (Array.isArray(application.experienceGaps) && application.experienceGaps.length > 0)) && (
+                                                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                                            <AlertTriangle size={10} />
+                                                            {(application.experienceGaps || []).length || 1} Gap Explained
+                                                        </span>
+                                                    )}
                                                     {!application.currentCompany && !application.currentCTC && !application.expectedCTC && <span className="text-slate-400">-</span>}
                                                 </div>
                                             </td>

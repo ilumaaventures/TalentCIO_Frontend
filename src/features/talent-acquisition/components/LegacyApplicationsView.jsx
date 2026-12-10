@@ -591,40 +591,14 @@ const LegacyApplicationsView = ({ hiringRequestId }) => {
 
     const fetchUsers = useCallback(async () => {
         try {
-            const res = await api.get('/admin/users');
-            let fetchedUsers = [];
-            if (res.data?.success) {
-                fetchedUsers = res.data.data || [];
-            } else if (Array.isArray(res.data)) {
-                fetchedUsers = res.data;
-            }
-
-            const filteredUsers = fetchedUsers.filter(u => {
-                const roleNames = u.roles?.map(r => r.name) || [];
-                if (roleNames.includes('Admin')) return true;
-
-                let hasCandidateCreateAccess = false;
-                if (u.roles && Array.isArray(u.roles)) {
-                    u.roles.forEach(role => {
-                        if (role.permissions && Array.isArray(role.permissions)) {
-                            const keys = role.permissions.map(p => typeof p === 'string' ? p : p.key);
-                            if (
-                                keys.includes('*')
-                                || keys.includes('ta.create')
-                                || keys.includes('ta.candidate.manage.assigned')
-                                || keys.includes('ta.candidate.manage.all')
-                            ) {
-                                hasCandidateCreateAccess = true;
-                            }
-                        }
-                    });
-                }
-                return hasCandidateCreateAccess;
-            });
-
-            setUsers(filteredUsers);
+            const res = await api.get('/ta/pulled-called-by');
+            const fetchedUsers = Array.isArray(res.data)
+                ? res.data
+                : (Array.isArray(res.data?.data) ? res.data.data : []);
+            setUsers(fetchedUsers.filter(u => u?.isActive !== false));
         } catch (error) {
-            console.error('Failed to fetch users', error);
+            console.error('Failed to fetch Pulled By / Called By users', error);
+            setUsers([]);
         }
     }, []);
 

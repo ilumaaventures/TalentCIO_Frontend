@@ -1125,12 +1125,38 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Past Experience</p>
                                         <ul className="space-y-2">
                                             {candidate.pastExperience.map((exp, idx) => (
-                                                <li key={idx} className="text-sm text-slate-700 flex justify-between">
-                                                    <span>{exp.companyName}</span>
-                                                    <span className="text-slate-500">{exp.experienceYears} yrs</span>
+                                                <li key={idx} className="text-sm text-slate-700 flex items-center justify-between gap-2">
+                                                    <div>
+                                                        <span className="font-medium text-slate-800">{exp.companyName}</span>
+                                                        {exp.role ? <span className="text-slate-500"> • {exp.role}</span> : null}
+                                                    </div>
+                                                    <span className="text-slate-500 text-xs shrink-0">
+                                                        {exp.fromDate
+                                                            ? `${exp.fromDate} – ${exp.isCurrent ? 'Present' : (exp.toDate || '')}`
+                                                            : (exp.experienceYears !== undefined ? `${exp.experienceYears} yrs` : '')}
+                                                    </span>
                                                 </li>
                                             ))}
                                         </ul>
+                                    </div>
+                                )}
+
+                                {Array.isArray(candidate.experienceGaps) && candidate.experienceGaps.length > 0 && (
+                                    <div className="pt-2 border-t border-slate-100 mt-2">
+                                        <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
+                                            Experience Gaps ({candidate.experienceGaps.length})
+                                        </p>
+                                        <div className="space-y-2">
+                                            {candidate.experienceGaps.map((gap, idx) => (
+                                                <div key={idx} className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs">
+                                                    <div className="flex items-center justify-between gap-2 font-semibold text-slate-800">
+                                                        <span>{gap.fromDate} – {gap.toDate}</span>
+                                                        {gap.durationLabel ? <span className="text-amber-800">{gap.durationLabel}</span> : null}
+                                                    </div>
+                                                    <p className="mt-1 text-slate-700 whitespace-pre-line">{gap.explanation}</p>
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
                                 )}
 

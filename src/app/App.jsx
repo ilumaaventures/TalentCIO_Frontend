@@ -113,6 +113,7 @@ import {
   OFFBOARDING_PERMISSIONS,
   ROLE_ACCESS_PERMISSIONS,
   TA_CONFIG_PERMISSIONS,
+  TA_WORKFLOWS_ACCESS_PERMISSIONS,
   TA_EMAIL_TEMPLATE_PERMISSIONS,
   SALARY_CALCULATOR_PERMISSIONS,
   ORG_CHART_VIEW_PERMISSIONS,
@@ -280,7 +281,7 @@ function App() {
                       <Route path="/ta/clients" element={<ClientSelection />} />
                       <Route path="/ta/hiring-requests/:clientName" element={<HiringRequestList />} />
                       <Route path="/ta/workflows" element={(
-                        <ProtectedRoute requiredPermissions={TA_CONFIG_PERMISSIONS}>
+                        <ProtectedRoute requiredPermissions={TA_WORKFLOWS_ACCESS_PERMISSIONS}>
                           <WorkflowSettings />
                         </ProtectedRoute>
                       )} />
