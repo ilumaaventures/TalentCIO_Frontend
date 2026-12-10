@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Bell, Briefcase, Calendar, ChevronRight, Clock, FileText, Megaphone, Settings, Shield, ShieldCheck, User, Plus, Sun, Moon, Sunrise, Timer, Search, Sparkles } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, isPast, isToday } from 'date-fns';
@@ -6,7 +6,55 @@ import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
 import socket from '@/lib/socket';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import SubmitClaimModal from '@/features/reimbursement/components/SubmitClaimModal';
+
+const SubmitClaimModal = lazy(() => import('@/features/reimbursement/components/SubmitClaimModal'));
+
+const LiveClock = () => {
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const timerId = window.setInterval(() => setNow(new Date()), 1000);
+        return () => window.clearInterval(timerId);
+    }, []);
+
+    return (
+        <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-2.5 py-1 text-slate-700 shadow-2xs">
+            <Timer size={13} className="text-indigo-600" />
+            <span className="font-mono text-xs font-bold text-slate-800">
+                {format(now, 'hh:mm:ss a')}
+            </span>
+        </div>
+    );
+};
+
+const GreetingMeta = ({ user }) => {
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const timerId = window.setInterval(() => setNow(new Date()), 60000);
+        return () => window.clearInterval(timerId);
+    }, []);
+
+    const hour = now.getHours();
+    const GreetingIcon = hour < 12 ? Sunrise : hour < 17 ? Sun : Moon;
+    const greetingText = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+
+    return (
+        <div className="hidden md:flex items-center gap-2.5">
+            <div>
+                <div className="flex items-center gap-1.5 leading-none">
+                    <GreetingIcon size={12} className="text-amber-500" />
+                    <span className="text-xs font-bold text-slate-800">
+                        {greetingText}, {user?.firstName || 'User'}
+                    </span>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-none mt-1">
+                    {user?.designation || user?.department || 'Team Member'} • {format(now, 'EEE, dd MMM yyyy')}
+                </p>
+            </div>
+        </div>
+    );
+};
 
 const getPageMetadata = (pathname) => {
     if (!pathname || pathname === '/' || pathname === '/dashboard') {
@@ -164,16 +212,6 @@ const Topbar = ({ toggleSidebar }) => {
     const [showDropdown, setShowDropdown] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const [showSubmitClaimModal, setShowSubmitClaimModal] = useState(false);
-    const [time, setTime] = useState(new Date());
-
-    useEffect(() => {
-        const t = setInterval(() => setTime(new Date()), 1000);
-        return () => clearInterval(t);
-    }, []);
-
-    const hour = time.getHours();
-    const GreetingIcon = hour < 12 ? Sunrise : hour < 17 ? Sun : Moon;
-    const greetingText = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
     const dropdownRef = useRef(null);
     const profileMenuRef = useRef(null);
@@ -506,21 +544,7 @@ const Topbar = ({ toggleSidebar }) => {
                     </button>
                     {(() => {
                         if (location.pathname === '/ess') {
-                            return (
-                                <div className="hidden md:flex items-center gap-2.5">
-                                    <div>
-                                        <div className="flex items-center gap-1.5 leading-none">
-                                            <GreetingIcon size={12} className="text-amber-500" />
-                                            <span className="text-xs font-bold text-slate-800">
-                                                {greetingText}, {user?.firstName || 'User'}
-                                            </span>
-                                        </div>
-                                        <p className="text-[10px] text-slate-400 leading-none mt-1">
-                                            {user?.designation || user?.department || 'Team Member'} • {format(time, 'EEE, dd MMM yyyy')}
-                                        </p>
-                                    </div>
-                                </div>
-                            );
+                            return <GreetingMeta user={user} />;
                         }
                         const pageInfo = getPageMetadata(location.pathname);
                         if (!pageInfo) return null;
@@ -550,12 +574,7 @@ const Topbar = ({ toggleSidebar }) => {
 
                 <div className="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
                     {/* Live Clock Ticker - Visible Everywhere on Navbar */}
-                    <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-2.5 py-1 text-slate-700 shadow-2xs">
-                        <Timer size={13} className="text-indigo-600" />
-                        <span className="font-mono text-xs font-bold text-slate-800">
-                            {format(time, 'hh:mm:ss a')}
-                        </span>
-                    </div>
+                    <LiveClock />
 
                     {/* Quick Actions - Only on My Space (/ess) */}
                     {location.pathname === '/ess' && (
@@ -813,7 +832,9 @@ const Topbar = ({ toggleSidebar }) => {
             </div>
 
             {showSubmitClaimModal && (
-                <SubmitClaimModal onClose={() => setShowSubmitClaimModal(false)} onSuccess={() => {}} />
+                <Suspense fallback={null}>
+                    <SubmitClaimModal onClose={() => setShowSubmitClaimModal(false)} onSuccess={() => {}} />
+                </Suspense>
             )}
         </>
     );

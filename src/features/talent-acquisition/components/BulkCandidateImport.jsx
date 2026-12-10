@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import * as ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { X, Upload, FileText, CheckCircle, XCircle, AlertCircle, Loader, ArrowRight, Download } from 'lucide-react';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
@@ -387,6 +387,7 @@ const BulkCandidateImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess
                 }
             }
 
+            const ExcelJS = await loadExcelJS();
             const workbook = new ExcelJS.Workbook();
             const arrayBuffer = await file.arrayBuffer();
             await workbook.xlsx.load(arrayBuffer);
@@ -1019,6 +1020,7 @@ const BulkCandidateImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess
     const handleDownloadTemplate = async () => {
         try {
             setIsDownloadingTemplate(true);
+            const ExcelJS = await loadExcelJS();
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Candidate Import Template');
             const candidateStatusOptions = getCandidateStatusOptionsForImport(request);

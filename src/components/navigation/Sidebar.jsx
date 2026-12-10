@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { getBinItems } from '@/features/recycle-bin/api/bin';
+import { getBinSummary } from '@/features/recycle-bin/api/bin';
 import {
   Activity,
   ArrowLeft,
@@ -348,8 +348,9 @@ const Sidebar = ({ isOpen, onClose }) => {
   useEffect(() => {
     let isActive = true;
 
-    if (showRecycleBin) {
-      getBinItems()
+    const loadBinCount = () => {
+      if (!showRecycleBin) return;
+      getBinSummary()
         .then((response) => {
           if (isActive) {
             setRecycleBinCount(response.data?.total || 0);
@@ -360,12 +361,18 @@ const Sidebar = ({ isOpen, onClose }) => {
             setRecycleBinCount(0);
           }
         });
+    };
+
+    if (showRecycleBin) {
+      loadBinCount();
+      window.addEventListener('bin:updated', loadBinCount);
     }
 
     return () => {
       isActive = false;
+      window.removeEventListener('bin:updated', loadBinCount);
     };
-  }, [location.pathname, showRecycleBin]);
+  }, [showRecycleBin]);
 
   const taShortcuts = [
     {

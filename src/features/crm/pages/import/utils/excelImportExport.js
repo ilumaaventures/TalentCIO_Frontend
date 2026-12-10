@@ -1,9 +1,10 @@
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import toast from 'react-hot-toast';
 
 export const downloadImportTemplate = async () => {
   try {
+    const ExcelJS = await loadExcelJS();
     const today = new Date().toISOString().split('T')[0];
     const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
 
@@ -199,6 +200,7 @@ export const exportRecordsToExcel = async ({
   }
 
   try {
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Talentcio CRM';
     workbook.created = new Date();

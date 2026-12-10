@@ -563,7 +563,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
 
     const fetchUsers = useCallback(async () => {
         try {
-            const res = await api.get('/admin/users', { params: { active: true } });
+            const res = await api.get('/admin/users', { params: { active: true, minimal: true } });
             let fetchedUsers = [];
             if (res.data?.success) {
                 fetchedUsers = res.data.data || [];

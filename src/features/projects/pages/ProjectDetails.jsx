@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import api from '@/lib/apiClient';
 import {
@@ -809,6 +809,7 @@ const ProjectDetails = () => {
       return;
     }
 
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Project Details');
 

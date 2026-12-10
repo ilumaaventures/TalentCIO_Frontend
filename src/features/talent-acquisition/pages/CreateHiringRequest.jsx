@@ -198,7 +198,7 @@ const CreateHiringRequest = () => {
                 api.get('/ta/interview-workflows', createNoCacheRequestConfig()).catch(() => ({ data: [] })),
                 api.get('/projects/clients', createNoCacheRequestConfig()).catch(() => api.get('/ta/clients', createNoCacheRequestConfig()).catch(() => ({ data: [] }))),
                 api.get('/ta/phase-templates', createNoCacheRequestConfig()).catch(() => ({ data: { templates: [] } })),
-                api.get('/admin/users', createNoCacheRequestConfig()).catch(() => ({ data: [] }))
+                api.get('/admin/users', createNoCacheRequestConfig({ minimal: true })).catch(() => ({ data: [] }))
             ]);
             setWorkflows(Array.isArray(wfRes?.data) ? wfRes.data.filter(w => w.isActive) : []);
             setInterviewWorkflows(Array.isArray(intWfRes?.data) ? intWfRes.data.filter(w => w.isActive) : []);

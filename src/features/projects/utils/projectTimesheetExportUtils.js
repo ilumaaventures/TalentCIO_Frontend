@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { format } from 'date-fns';
 import { sanitizeFileNamePart, sanitizeSheetName } from '@/features/users-roles/utils/userExportUtils';
 
@@ -15,6 +15,7 @@ export const buildUserProjectWiseTimesheetWorkbook = async ({
   workLogs = [],
   assignedProjects = []
 }) => {
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'TalentCio HRMS';
   workbook.lastModifiedBy = 'TalentCio HRMS';

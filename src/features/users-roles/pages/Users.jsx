@@ -4,9 +4,8 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { UserPlus, Download } from 'lucide-react';
 import Skeleton from '@/components/ui/Skeleton';
 import toast from 'react-hot-toast';
-import ExcelJS from 'exceljs';
-import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { loadJSZip } from '@/lib/dynamicLibs';
 import { useNavigate } from 'react-router-dom';
 import { format, subMonths } from 'date-fns';
 import { createCachePayload, readSessionCache } from '@/lib/cache';
@@ -131,6 +130,7 @@ const Users = () => {
                 return;
             }
 
+            const JSZip = await loadJSZip();
             const zip = new JSZip();
             const failedUsers = [];
             let addedFilesCount = 0;
@@ -208,6 +208,7 @@ const Users = () => {
                 return;
             }
 
+            const JSZip = await loadJSZip();
             const masterZip = new JSZip();
             let totalFilesAdded = 0;
             let usersWithDocsCount = 0;

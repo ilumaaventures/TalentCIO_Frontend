@@ -4,7 +4,7 @@ import api from '@/lib/apiClient';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { FileText, Download, Upload, CheckCircle, Clock, AlertCircle, Eye, Trash2, Settings2, HelpCircle, X, RefreshCw, FileSignature, Briefcase, UserCheck, ScrollText, Check, ChevronDown, ChevronUp, MoreVertical, FileDown, Layout, Type, UserPlus, Search, Filter, AlertTriangle, Users, Send, Square, CheckSquare, Mail, Edit2, Key, ArrowRightCircle, Camera, MapPin } from 'lucide-react';
-import { renderAsync } from 'docx-preview';
+import { loadDocxRenderAsync } from '@/lib/dynamicLibs';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
@@ -1120,31 +1120,45 @@ const Onboarding = () => {
   };
 
   useEffect(() => {
+    let active = true;
     if (editPreviewBlob && editDocxPreviewRef.current && showEditItemModal && editModalView !== 'edit') {
       editDocxPreviewRef.current.innerHTML = '';
-      renderAsync(editPreviewBlob, editDocxPreviewRef.current, null, {
-        className: "docx-content",
-        inWrapper: false,
-        breakPages: false,
-        ignoreWidth: true,
-        ignoreHeight: true,
-        debug: false
-      }).catch(err => console.error('Edit modal docx-preview error:', err));
+      loadDocxRenderAsync()
+        .then((renderAsync) => {
+          if (!active || !editDocxPreviewRef.current) return undefined;
+          return renderAsync(editPreviewBlob, editDocxPreviewRef.current, null, {
+            className: "docx-content",
+            inWrapper: false,
+            breakPages: false,
+            ignoreWidth: true,
+            ignoreHeight: true,
+            debug: false
+          });
+        })
+        .catch(err => console.error('Edit modal docx-preview error:', err));
     }
+    return () => { active = false; };
   }, [editPreviewBlob, showEditItemModal, editModalView]);
 
   useEffect(() => {
+    let active = true;
     if (candidatePreviewBlob && candidateDocxPreviewRef.current && showCandidateTemplateModal && candidateModalView !== 'edit') {
       candidateDocxPreviewRef.current.innerHTML = '';
-      renderAsync(candidatePreviewBlob, candidateDocxPreviewRef.current, null, {
-        className: "docx-content",
-        inWrapper: false,
-        breakPages: false,
-        ignoreWidth: true,
-        ignoreHeight: true,
-        debug: false
-      }).catch(err => console.error('Candidate modal docx-preview error:', err));
+      loadDocxRenderAsync()
+        .then((renderAsync) => {
+          if (!active || !candidateDocxPreviewRef.current) return undefined;
+          return renderAsync(candidatePreviewBlob, candidateDocxPreviewRef.current, null, {
+            className: "docx-content",
+            inWrapper: false,
+            breakPages: false,
+            ignoreWidth: true,
+            ignoreHeight: true,
+            debug: false
+          });
+        })
+        .catch(err => console.error('Candidate modal docx-preview error:', err));
     }
+    return () => { active = false; };
   }, [candidatePreviewBlob, showCandidateTemplateModal, candidateModalView]);
 
   const handleOpenEditModal = async (item, type = 'dynamic') => {
@@ -1341,14 +1355,19 @@ const Onboarding = () => {
         objectUrl = URL.createObjectURL(previewBlob);
         previewContainerRef.current.innerHTML = `<img src="${objectUrl}" style="max-width:100%; max-height:800px; object-fit:contain; border-radius:8px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);" />`;
       } else {
-        renderAsync(previewBlob, previewContainerRef.current, null, {
-          className: "docx-content",
-          inWrapper: false,
-          breakPages: false,
-          ignoreWidth: true,
-          ignoreHeight: true,
-          debug: false
-        }).catch(err => console.error('Docx-preview error:', err));
+        loadDocxRenderAsync()
+          .then((renderAsync) => {
+            if (!previewContainerRef.current) return undefined;
+            return renderAsync(previewBlob, previewContainerRef.current, null, {
+              className: "docx-content",
+              inWrapper: false,
+              breakPages: false,
+              ignoreWidth: true,
+              ignoreHeight: true,
+              debug: false
+            });
+          })
+          .catch(err => console.error('Docx-preview error:', err));
       }
     }
     return () => {

@@ -5,29 +5,45 @@ import {
   loadProfile,
   checkImpersonationStatus,
   selectAuthLoading,
-  selectInvalidWorkspace,
-  selectToken
+  selectInvalidWorkspace
 } from '@/features/auth/authSlice';
+import { hasAuthSessionHint } from '@/features/auth/utils/authStorage';
 import InvalidWorkspace from '@/pages/InvalidWorkspace';
 import useAuth from '@/features/auth/hooks/useAuth';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export { useAuth };
 
+const isStandalonePublicRoute = (pathname = '') => (
+  String(pathname || '').startsWith('/pre-onboarding')
+  || String(pathname || '').startsWith('/client-portal')
+  || pathname === '/login'
+  || pathname === '/auth/handoff'
+  || pathname === '/reset-password'
+);
+
 export const AuthProvider = ({ children }) => {
   const dispatch = useAppDispatch();
   const loading = useAppSelector(selectAuthLoading);
   const invalidWorkspace = useAppSelector(selectInvalidWorkspace);
-  const token = useAppSelector(selectToken);
 
   useEffect(() => {
     dispatch(verifyWorkspace());
   }, [dispatch]);
 
   useEffect(() => {
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const hasSession = hasAuthSessionHint();
+
+    if (isStandalonePublicRoute(pathname) && !hasSession) {
+      return;
+    }
+
     dispatch(loadProfile());
-    dispatch(checkImpersonationStatus());
-  }, [dispatch, token]);
+    if (hasSession) {
+      dispatch(checkImpersonationStatus());
+    }
+  }, [dispatch]);
 
   if (loading) {
     return (

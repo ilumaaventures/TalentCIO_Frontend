@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '@/lib/apiClient';
 import { ArrowLeft, CheckCircle, XCircle, Clock, User, Building, MapPin, DollarSign, Send, ThumbsUp, ThumbsDown, Briefcase, Edit, Loader, FileText, Paperclip, Globe, Shield, ExternalLink, Settings, Share2 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import CandidateList from '@/features/talent-acquisition/pages/CandidateList';
-import LegacyApplicationsView from '@/features/talent-acquisition/components/LegacyApplicationsView';
-import PublicApplicationsView from '@/features/talent-acquisition/components/PublicApplicationsView';
-import ShareRequisitionModal from '@/features/talent-acquisition/components/ShareRequisitionModal';
 import Skeleton from '@/components/ui/Skeleton';
+
+const CandidateList = lazy(() => import('@/features/talent-acquisition/pages/CandidateList'));
+const LegacyApplicationsView = lazy(() => import('@/features/talent-acquisition/components/LegacyApplicationsView'));
+const PublicApplicationsView = lazy(() => import('@/features/talent-acquisition/components/PublicApplicationsView'));
+const ShareRequisitionModal = lazy(() => import('@/features/talent-acquisition/components/ShareRequisitionModal'));
 import { createNoCacheRequestConfig, invalidateTACaches, refreshTAClientsCache } from '@/features/talent-acquisition/utils/taCache';
 import { sanitizeTemplateHtml, hasHtmlMarkup } from '@/features/email/utils/templatePlaceholders';
 
@@ -182,7 +183,7 @@ const HiringRequestDetails = () => {
     useEffect(() => {
         const loadUsers = async () => {
             try {
-                const res = await api.get('/admin/users');
+                const res = await api.get('/admin/users?minimal=true');
                 const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
                 const map = {};
                 list.forEach((u) => {
@@ -1401,15 +1402,21 @@ const HiringRequestDetails = () => {
                 )}
 
                 {activeTab === 'applications' && (
-                    <CandidateList hiringRequestId={id} positionName={request?.positionName} requestMeta={request} />
+                    <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                        <CandidateList hiringRequestId={id} positionName={request?.positionName} requestMeta={request} />
+                    </Suspense>
                 )}
 
                 {activeTab === 'public applications' && (
-                    <PublicApplicationsView hiringRequestId={id} hiringRequest={request} />
+                    <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                        <PublicApplicationsView hiringRequestId={id} hiringRequest={request} />
+                    </Suspense>
                 )}
 
                 {activeTab === 'legacy applications' && request.previousRequestId && (
-                    <LegacyApplicationsView hiringRequestId={id} />
+                    <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                        <LegacyApplicationsView hiringRequestId={id} />
+                    </Suspense>
                 )}
 
             </div>
@@ -1689,19 +1696,22 @@ const HiringRequestDetails = () => {
                     </div>
                 </div>
             )}
-            {/* Cross-Tenant Share Requisition Modal */}
-            <ShareRequisitionModal
-                isOpen={showShareModal}
-                onClose={() => setShowShareModal(false)}
-                hiringRequestId={id}
-                onShareUpdated={(updatedShares, updatedSharingSettings) => {
-                    setRequest(prev => ({
-                        ...prev,
-                        sharedTenants: updatedShares,
-                        ...(updatedSharingSettings ? { sharingSettings: updatedSharingSettings } : {})
-                    }));
-                }}
-            />
+            {showShareModal && (
+                <Suspense fallback={null}>
+                    <ShareRequisitionModal
+                        isOpen={showShareModal}
+                        onClose={() => setShowShareModal(false)}
+                        hiringRequestId={id}
+                        onShareUpdated={(updatedShares, updatedSharingSettings) => {
+                            setRequest(prev => ({
+                                ...prev,
+                                sharedTenants: updatedShares,
+                                ...(updatedSharingSettings ? { sharingSettings: updatedSharingSettings } : {})
+                            }));
+                        }}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 };

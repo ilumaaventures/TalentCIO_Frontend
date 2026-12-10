@@ -814,7 +814,7 @@ const PublicApplicationsView = ({ hiringRequestId, hiringRequest = null }) => {
 
     const fetchActiveRequests = useCallback(async () => {
         try {
-            const res = await api.get('/ta/hiring-request?status=Approved&page=1&limit=500');
+            const res = await api.get('/ta/hiring-request/options');
             const rawList = res.data?.requests || res.data || [];
             const activeOnly = rawList.filter((request) => {
                 const status = String(request.status || '').trim().toLowerCase();

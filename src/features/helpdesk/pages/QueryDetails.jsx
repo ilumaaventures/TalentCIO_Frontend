@@ -9,9 +9,7 @@ import {
 import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
 import { format } from 'date-fns';
-import { io } from 'socket.io-client';
-
-const SOCKET_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import socket, { connectSocket } from '@/lib/socket';
 
 const QueryDetails = () => {
     const { id } = useParams();
@@ -60,34 +58,45 @@ const QueryDetails = () => {
     }, [fetchQueryDetails]);
 
     useEffect(() => {
-        const socket = io(SOCKET_URL, {
-            query: { userId: user ? user.id : 'anonymous' },
-            transports: ['websocket', 'polling']
-        });
+        if (!id) return undefined;
 
-        // FIX: emit join_query only once the socket is actually connected.
-        // Emitting before 'connect' fires is a no-op — the message is silently lost.
-        socket.on('connect', () => {
+        const handleConnect = () => {
             socket.emit('join_query', id);
-        });
+        };
 
-        socket.on('new_comment', (updatedComments) => {
+        const handleNewComment = (updatedComments) => {
             setQuery(prev => {
                 if (!prev) return prev;
                 return { ...prev, comments: updatedComments };
             });
-        });
+        };
 
-        socket.on('comment_updated', (updatedComments) => {
+        const handleCommentUpdated = (updatedComments) => {
             setQuery(prev => {
                 if (!prev) return prev;
                 return { ...prev, comments: updatedComments };
             });
-        });
+        };
+
+        if (user?._id || user?.id) {
+            connectSocket(user._id || user.id);
+        } else if (!socket.connected) {
+            socket.connect();
+        }
+
+        if (socket.connected) {
+            socket.emit('join_query', id);
+        }
+
+        socket.on('connect', handleConnect);
+        socket.on('new_comment', handleNewComment);
+        socket.on('comment_updated', handleCommentUpdated);
 
         return () => {
             socket.emit('leave_query', id);
-            socket.disconnect();
+            socket.off('connect', handleConnect);
+            socket.off('new_comment', handleNewComment);
+            socket.off('comment_updated', handleCommentUpdated);
         };
     }, [id, user]);
 

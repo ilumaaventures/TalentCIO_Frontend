@@ -1,42 +1,44 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AppLayout } from '../components/layout/AppLayout';
-import { ShieldAlert } from 'lucide-react';
+import { Loader2, ShieldAlert } from 'lucide-react';
 
-// Pages
-import { DashboardPage } from './dashboard/DashboardPage';
-import { LeadsListPage } from './leads/LeadsListPage';
-import { LeadDetailPage } from './leads/LeadDetailPage';
-import { DealsListPage } from './deals/DealsListPage';
-import { DealDetailPage } from './deals/DealDetailPage';
-import { PipelinesConfigPage } from './deals/PipelinesConfigPage';
-import { ContactsListPage } from './contacts/ContactsListPage';
-import { CompaniesListPage } from './companies/CompaniesListPage';
-import { FollowUpsPage } from './followups/FollowUpsPage';
-import { TasksPage } from './tasks/TasksPage';
-import { CalendarPage } from './calendar/CalendarPage';
-import { ActivitiesPage } from './activities/ActivitiesPage';
-import { EmailHubPage } from './communication/EmailHubPage';
-import { WhatsAppHubPage } from './communication/WhatsAppHubPage';
-import { CallingHubPage } from './communication/CallingHubPage';
-import { CrmEmailTemplatesPage } from './communication/CrmEmailTemplatesPage';
-import { SequencesPage } from './growth/SequencesPage';
-import { CampaignsPage } from './growth/CampaignsPage';
-import { ReportsPage } from './analytics/ReportsPage';
-import { ForecastingPage } from './analytics/ForecastingPage';
-import { TargetsPage } from './analytics/TargetsPage';
-import { CommissionsPage } from './analytics/CommissionsPage';
-import { LeaderboardPage } from './analytics/LeaderboardPage';
-import { TeamMembersPage } from './team/TeamMembersPage';
-import { TerritoriesPage } from './team/TerritoriesPage';
-import { WorkflowsPage } from './automation/WorkflowsPage';
-import { AiAssistantPage } from './ai/AiAssistantPage';
-import { AiInsightsPage } from './ai/AiInsightsPage';
-import { AuditLogsPage } from './settings/AuditLogsPage';
-import { DataToolsPage } from './tools/DataToolsPage';
-import { SettingsPage } from './settings/SettingsPage';
-import { ImportDataPage } from './import/ImportDataPage';
+const lazyNamed = (loader, exportName) => lazy(() => loader().then((m) => ({ default: m[exportName] })));
+
+// Pages (code-split per active tab so /crm loads only what the user opens)
+const DashboardPage = lazyNamed(() => import('./dashboard/DashboardPage'), 'DashboardPage');
+const LeadsListPage = lazyNamed(() => import('./leads/LeadsListPage'), 'LeadsListPage');
+const LeadDetailPage = lazyNamed(() => import('./leads/LeadDetailPage'), 'LeadDetailPage');
+const DealsListPage = lazyNamed(() => import('./deals/DealsListPage'), 'DealsListPage');
+const DealDetailPage = lazyNamed(() => import('./deals/DealDetailPage'), 'DealDetailPage');
+const PipelinesConfigPage = lazyNamed(() => import('./deals/PipelinesConfigPage'), 'PipelinesConfigPage');
+const ContactsListPage = lazyNamed(() => import('./contacts/ContactsListPage'), 'ContactsListPage');
+const CompaniesListPage = lazyNamed(() => import('./companies/CompaniesListPage'), 'CompaniesListPage');
+const FollowUpsPage = lazyNamed(() => import('./followups/FollowUpsPage'), 'FollowUpsPage');
+const TasksPage = lazyNamed(() => import('./tasks/TasksPage'), 'TasksPage');
+const CalendarPage = lazyNamed(() => import('./calendar/CalendarPage'), 'CalendarPage');
+const ActivitiesPage = lazyNamed(() => import('./activities/ActivitiesPage'), 'ActivitiesPage');
+const EmailHubPage = lazyNamed(() => import('./communication/EmailHubPage'), 'EmailHubPage');
+const WhatsAppHubPage = lazyNamed(() => import('./communication/WhatsAppHubPage'), 'WhatsAppHubPage');
+const CallingHubPage = lazyNamed(() => import('./communication/CallingHubPage'), 'CallingHubPage');
+const CrmEmailTemplatesPage = lazyNamed(() => import('./communication/CrmEmailTemplatesPage'), 'CrmEmailTemplatesPage');
+const SequencesPage = lazyNamed(() => import('./growth/SequencesPage'), 'SequencesPage');
+const CampaignsPage = lazyNamed(() => import('./growth/CampaignsPage'), 'CampaignsPage');
+const ReportsPage = lazyNamed(() => import('./analytics/ReportsPage'), 'ReportsPage');
+const ForecastingPage = lazyNamed(() => import('./analytics/ForecastingPage'), 'ForecastingPage');
+const TargetsPage = lazyNamed(() => import('./analytics/TargetsPage'), 'TargetsPage');
+const CommissionsPage = lazyNamed(() => import('./analytics/CommissionsPage'), 'CommissionsPage');
+const LeaderboardPage = lazyNamed(() => import('./analytics/LeaderboardPage'), 'LeaderboardPage');
+const TeamMembersPage = lazyNamed(() => import('./team/TeamMembersPage'), 'TeamMembersPage');
+const TerritoriesPage = lazyNamed(() => import('./team/TerritoriesPage'), 'TerritoriesPage');
+const WorkflowsPage = lazyNamed(() => import('./automation/WorkflowsPage'), 'WorkflowsPage');
+const AiAssistantPage = lazyNamed(() => import('./ai/AiAssistantPage'), 'AiAssistantPage');
+const AiInsightsPage = lazyNamed(() => import('./ai/AiInsightsPage'), 'AiInsightsPage');
+const AuditLogsPage = lazyNamed(() => import('./settings/AuditLogsPage'), 'AuditLogsPage');
+const DataToolsPage = lazyNamed(() => import('./tools/DataToolsPage'), 'DataToolsPage');
+const SettingsPage = lazyNamed(() => import('./settings/SettingsPage'), 'SettingsPage');
+const ImportDataPage = lazyNamed(() => import('./import/ImportDataPage'), 'ImportDataPage');
 
 const TAB_PERMISSIONS = {
   dashboard: ['crm.view', 'crm.leads.read', 'crm.deals.read', 'crm.analytics.read', 'crm.admin'],
@@ -206,7 +208,7 @@ function CrmWorkspaceContent() {
           </button>
         </div>
       ) : (
-        <>
+        <Suspense fallback={<div className="flex items-center justify-center py-24 text-slate-400"><Loader2 className="animate-spin" size={24} /></div>}>
           {activePage === 'dashboard' && <DashboardPage onNavigate={handleNavigate} />}
 
           {activePage === 'leads' && (
@@ -273,7 +275,7 @@ function CrmWorkspaceContent() {
           {activePage === 'audit-logs' && <AuditLogsPage />}
           {activePage === 'data-tools' && <DataToolsPage onNavigate={handleNavigate} />}
           {activePage === 'settings' && <SettingsPage />}
-        </>
+        </Suspense>
       )}
     </AppLayout>
   );

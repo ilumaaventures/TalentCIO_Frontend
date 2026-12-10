@@ -250,7 +250,7 @@ const Leaves = () => {
         if (!hasApprovalAccess || availableUsers.length > 0) return;
         setLoadingUsers(true);
         try {
-            const endpoint = isAdminUser ? '/admin/users' : '/admin/users/team';
+            const endpoint = isAdminUser ? '/admin/users?minimal=true' : '/admin/users/team';
             const res = await api.get(endpoint);
             setAvailableUsers(res.data);
         } catch (err) {

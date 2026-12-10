@@ -140,48 +140,60 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
         const initializeData = async () => {
             try {
                 setLoading(true);
-                const candRes = await api.get(`/ta/candidates/candidate/${candidateId}/details`);
-                setCandidate(candRes.data);
-                setInternalRemarkText(candRes.data.internalRemark || '');
+                const [
+                    candResult,
+                    usersResult,
+                    interviewersResult,
+                    rolesResult,
+                    workflowsResult,
+                    templatesResult,
+                    _senderOptionsResult
+                ] = await Promise.allSettled([
+                    api.get(`/ta/candidates/candidate/${candidateId}/details`),
+                    api.get('/admin/users?minimal=true'),
+                    api.get('/ta/interviewers'),
+                    api.get('/admin/roles'),
+                    api.get('/ta/interview-workflows'),
+                    api.get('/ta/email-templates'),
+                    fetchSenderOptions()
+                ]);
 
-                try {
-                    const [usersRes, interviewersRes] = await Promise.all([
-                        api.get('/admin/users').catch(() => ({ data: [] })),
-                        api.get('/ta/interviewers').catch(() => ({ data: [] }))
-                    ]);
-                    const fetchedUsers = usersRes.data?.data || usersRes.data || [];
-                    const fetchedInterviewers = Array.isArray(interviewersRes.data)
-                        ? interviewersRes.data
-                        : (interviewersRes.data?.data || []);
+                if (candResult.status !== 'fulfilled') {
+                    throw candResult.reason;
+                }
 
+                setCandidate(candResult.value.data);
+                setInternalRemarkText(candResult.value.data.internalRemark || '');
+
+                if (usersResult.status === 'fulfilled') {
+                    const fetchedUsers = usersResult.value.data?.data || usersResult.value.data || [];
                     setUsers(Array.isArray(fetchedUsers) ? fetchedUsers : []);
+                }
+
+                if (interviewersResult.status === 'fulfilled') {
+                    const fetchedInterviewers = Array.isArray(interviewersResult.value.data)
+                        ? interviewersResult.value.data
+                        : (interviewersResult.value.data?.data || []);
                     setInterviewers(Array.isArray(fetchedInterviewers) ? fetchedInterviewers : []);
-                } catch (e) {
-                    console.warn('Could not fetch users/interviewers list:', e);
                 }
 
-                try {
-                    const rolesRes = await api.get('/admin/roles');
-                    setRoles(rolesRes.data || []);
-                } catch (e) {
-                    console.warn('Interviewer user cannot fetch roles list:', e);
+                if (rolesResult.status === 'fulfilled') {
+                    setRoles(rolesResult.value.data || []);
+                } else {
+                    console.warn('Interviewer user cannot fetch roles list:', rolesResult.reason);
                 }
 
-                try {
-                    const workflowsRes = await api.get('/ta/interview-workflows');
-                    setInterviewWorkflows(workflowsRes.data || []);
-                } catch (e) {
-                    console.warn('Interviewer user cannot fetch interview workflows:', e);
+                if (workflowsResult.status === 'fulfilled') {
+                    setInterviewWorkflows(workflowsResult.value.data || []);
+                } else {
+                    console.warn('Interviewer user cannot fetch interview workflows:', workflowsResult.reason);
                 }
 
-                try {
-                    const templatesRes = await api.get('/ta/email-templates');
-                    setEmailTemplates(Array.isArray(templatesRes.data) ? templatesRes.data : []);
-                } catch (e) {
-                    console.warn('Interviewer user cannot fetch email templates:', e);
+                if (templatesResult.status === 'fulfilled') {
+                    setEmailTemplates(Array.isArray(templatesResult.value.data) ? templatesResult.value.data : []);
+                } else {
+                    console.warn('Interviewer user cannot fetch email templates:', templatesResult.reason);
                 }
-
-                await fetchSenderOptions();
             } catch (error) {
                 console.error('Error initializing candidate details:', error);
                 toast.error('Failed to load candidate details correctly.');

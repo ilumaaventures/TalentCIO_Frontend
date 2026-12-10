@@ -1,5 +1,5 @@
 import api from '@/lib/apiClient';
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -24,6 +24,7 @@ export const exportCandidateHRIS = async (selectedEmployeeIds, hrisSections) => 
 
         toast.loading('Generating Excel File...', { id: toastId });
 
+        const ExcelJS = await loadExcelJS();
         const workbook = new ExcelJS.Workbook();
 
         // 1. Create Summary Sheet
