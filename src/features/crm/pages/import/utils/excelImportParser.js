@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import { loadXLSX } from '@/lib/dynamicLibs';
 import { leadsService } from '../../../services/api';
 
 // Module-level helper: extract last 10 digits of a phone number for normalised comparison.
@@ -65,6 +65,7 @@ export const parseExcelFile = (file, existingRecords, currentUserName, user) => 
     reader.onerror = (err) => reject(err);
     reader.onload = async (e) => {
       try {
+        const XLSX = await loadXLSX();
         const fileDataUrl = await toDataUrl(file);
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array', cellDates: true });

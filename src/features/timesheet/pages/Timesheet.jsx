@@ -5,7 +5,7 @@ import { Calendar, ChevronLeft, ChevronRight, Save, Send, Clock, Download, FileT
 import Skeleton from '@/components/ui/Skeleton';
 import { format, startOfISOWeek, addDays, subDays, addWeeks, subWeeks, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, startOfDay } from 'date-fns';
 import toast from 'react-hot-toast';
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import AttendanceAttachmentsView from '@/features/attendance/components/AttendanceAttachmentsView';
 import AttendanceCalendar from '@/features/attendance/components/AttendanceCalendar';
@@ -611,7 +611,7 @@ const Timesheet = ({ propUserId, propUserName, initialTab, isEmbedded = false })
 
     const handleExportAttendance = async () => {
         try {
-            const workbook = new ExcelJS.Workbook();
+            const workbook = new (await loadExcelJS()).Workbook();
             const sheet = workbook.addWorksheet('Attendance Report');
             const exportUser = viewUser || user;
 
@@ -1789,7 +1789,7 @@ const Timesheet = ({ propUserId, propUserName, initialTab, isEmbedded = false })
     const handleExport = async () => {
         if (!timesheet) return;
 
-        const workbook = new ExcelJS.Workbook();
+        const workbook = new (await loadExcelJS()).Workbook();
 
         // --- SHEET 1: WORK LOGS (HIERARCHICAL) ---
         const wsLogs = workbook.addWorksheet('Detailed Report');

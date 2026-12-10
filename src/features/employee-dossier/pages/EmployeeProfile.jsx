@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '@/lib/apiClient';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -10,11 +10,6 @@ import {
 import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
 import { format } from 'date-fns';
-import UserTADashboard from '@/features/talent-acquisition/pages/UserTADashboard';
-import Timesheet from '@/features/timesheet/pages/Timesheet';
-import EmployeeDossier from '@/features/employee-dossier/pages/EmployeeDossier';
-import RevisedDetailsTab from '@/features/employee-dossier/components/RevisedDetailsTab';
-import SalesPerformanceTab from '@/features/employee-dossier/components/SalesPerformanceTab';
 import { restoreBinItem } from '@/features/recycle-bin/api/bin';
 import { buildMasterSalaryStructure, PT_STATE_LIST, createDefaultSalaryData } from '@/features/payroll/utils/payroll';
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
@@ -23,7 +18,13 @@ import ImpersonateConfirmModal from '@/features/users-roles/components/Impersona
 import { isImpersonationTargetEligible } from '@/features/users-roles/utils/impersonationEligibility';
 import DepartmentFormModal from '@/features/organization/components/DepartmentFormModal';
 import DesignationFormModal from '@/features/organization/components/DesignationFormModal';
-import EmployeePerformance from '@/features/projects/components/EmployeePerformance';
+
+const UserTADashboard = lazy(() => import('@/features/talent-acquisition/pages/UserTADashboard'));
+const Timesheet = lazy(() => import('@/features/timesheet/pages/Timesheet'));
+const EmployeeDossier = lazy(() => import('@/features/employee-dossier/pages/EmployeeDossier'));
+const RevisedDetailsTab = lazy(() => import('@/features/employee-dossier/components/RevisedDetailsTab'));
+const SalesPerformanceTab = lazy(() => import('@/features/employee-dossier/components/SalesPerformanceTab'));
+const EmployeePerformance = lazy(() => import('@/features/projects/components/EmployeePerformance'));
 
 const parseBool = (val, defaultVal = true) => {
     if (val === false || val === 'false') return false;
@@ -458,7 +459,7 @@ const EmployeeProfile = () => {
                 try {
                     const [rolesRes, usersRes, deptsRes, desigsRes, buRes] = await Promise.all([
                         api.get('/admin/roles'),
-                        api.get('/admin/users'),
+                        api.get('/admin/users?minimal=true'),
                         api.get('/organization/departments?includeInactive=false').catch(() => ({ data: [] })),
                         api.get('/organization/designations?includeInactive=false').catch(() => ({ data: [] })),
                         api.get('/organization/business-units').catch(() => ({ data: [] }))
@@ -1256,70 +1257,84 @@ const EmployeeProfile = () => {
                     {/* TIMESHEET TAB */}
                     {activeTab === 'timesheet' && (
                         <div className="w-full">
-                            <Timesheet
-                                propUserId={profile._id}
-                                propUserName={`${profile.firstName} ${profile.lastName}`}
-                                initialTab="timesheet"
-                                isEmbedded={true}
-                            />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <Timesheet
+                                    propUserId={profile._id}
+                                    propUserName={`${profile.firstName} ${profile.lastName}`}
+                                    initialTab="timesheet"
+                                    isEmbedded={true}
+                                />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* ATTENDANCE TAB */}
                     {activeTab === 'attendance' && (
                         <div className="w-full">
-                            <Timesheet
-                                propUserId={profile._id}
-                                propUserName={`${profile.firstName} ${profile.lastName}`}
-                                initialTab="attendance"
-                                isEmbedded={true}
-                            />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <Timesheet
+                                    propUserId={profile._id}
+                                    propUserName={`${profile.firstName} ${profile.lastName}`}
+                                    initialTab="attendance"
+                                    isEmbedded={true}
+                                />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* REVISED DETAILS TAB */}
                     {activeTab === 'revised-details' && (
                         <div className="w-full">
-                            <RevisedDetailsTab
-                                employeeId={profile._id}
-                                profile={profile}
-                                currentUserRoles={currentUserRoles}
-                                onRevisionApplied={fetchData}
-                            />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <RevisedDetailsTab
+                                    employeeId={profile._id}
+                                    profile={profile}
+                                    currentUserRoles={currentUserRoles}
+                                    onRevisionApplied={fetchData}
+                                />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* DOSSIER TAB */}
                     {activeTab === 'dossier' && (
                         <div className="w-full">
-                            <EmployeeDossier userId={profile._id} embedded={true} />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <EmployeeDossier userId={profile._id} embedded={true} />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* TA ANALYTICS TAB */}
                     {activeTab === 'ta-analytics' && isAuthorizedForTA && (
                         <div className="w-full">
-                            <UserTADashboard providedUserName={`${profile.firstName} ${profile.lastName}`} />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <UserTADashboard providedUserName={`${profile.firstName} ${profile.lastName}`} />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* SALES PERFORMANCE TAB */}
                     {activeTab === 'sales-performance' && isAuthorizedForCrm && (
                         <div className="w-full">
-                            <SalesPerformanceTab
-                                userId={profile._id || profile.user?._id || profile.user}
-                                userName={`${profile.firstName || ''} ${profile.lastName || ''}`.trim()}
-                            />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <SalesPerformanceTab
+                                    userId={profile._id || profile.user?._id || profile.user}
+                                    userName={`${profile.firstName || ''} ${profile.lastName || ''}`.trim()}
+                                />
+                            </Suspense>
                         </div>
                     )}
 
                     {/* PROJECT PERFORMANCE TAB */}
                     {activeTab === 'project-performance' && (
                         <div className="w-full">
-                            <EmployeePerformance
-                                userId={profile._id || profile.user?._id || profile.user}
-                                employee={profile}
-                            />
+                            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <EmployeePerformance
+                                    userId={profile._id || profile.user?._id || profile.user}
+                                    employee={profile}
+                                />
+                            </Suspense>
                         </div>
                     )}
 

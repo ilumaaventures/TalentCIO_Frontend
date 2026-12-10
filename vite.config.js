@@ -29,7 +29,6 @@ export default defineConfig({
         manualChunks: {
           'vendor-react':   ['react', 'react-dom', 'react-router-dom'],
           'vendor-charts':  ['recharts'],
-          'vendor-pdf':     ['react-pdf'],
           'vendor-motion':  ['framer-motion'],
           'vendor-socket':  ['socket.io-client'],
         }

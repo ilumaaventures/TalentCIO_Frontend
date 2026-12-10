@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -45,7 +45,8 @@ import {
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
-import PublicApplicationsView from '@/features/talent-acquisition/components/PublicApplicationsView';
+
+const PublicApplicationsView = lazy(() => import('@/features/talent-acquisition/components/PublicApplicationsView'));
 import {
     createNoCacheRequestConfig,
     invalidateTACaches,
@@ -390,6 +391,12 @@ const TalentAcquisitionDashboard = () => {
 
     // Requisitions tab state
     const [reqSearchInput, setReqSearchInput] = useState('');
+    const [debouncedReqSearch, setDebouncedReqSearch] = useState('');
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => setDebouncedReqSearch(reqSearchInput), 300);
+        return () => window.clearTimeout(timer);
+    }, [reqSearchInput]);
     const [reqStatusFilter, setReqStatusFilter] = useState('All');
     const [reqTypeFilter, setReqTypeFilter] = useState(() => {
         const t = searchParams.get('type') || searchParams.get('subtab');
@@ -784,8 +791,8 @@ const canShowApplicationsTab = (user) => {
                 page: reqPage,
                 limit: reqLimit,
             };
-            if (reqSearchInput.trim()) {
-                params.search = reqSearchInput.trim();
+            if (debouncedReqSearch.trim()) {
+                params.search = debouncedReqSearch.trim();
             }
             if (reqStatusFilter && reqStatusFilter !== 'All') {
                 params.status = reqStatusFilter;
@@ -805,13 +812,13 @@ const canShowApplicationsTab = (user) => {
         } finally {
             setIsReqLoading(false);
         }
-    }, [reqPage, reqLimit, reqSearchInput, reqStatusFilter, reqTypeFilter]);
+    }, [reqPage, reqLimit, debouncedReqSearch, reqStatusFilter, reqTypeFilter]);
 
     useEffect(() => {
         if (activeTab === 'requisitions') {
             void fetchRequisitionsTab();
         }
-    }, [activeTab, reqPage, reqLimit, reqSearchInput, reqStatusFilter, reqTypeFilter, fetchRequisitionsTab]);
+    }, [activeTab, reqPage, reqLimit, debouncedReqSearch, reqStatusFilter, reqTypeFilter, fetchRequisitionsTab]);
 
     const loadDashboard = useCallback(async ({ silent = false } = {}) => {
         if (silent) {
@@ -832,7 +839,7 @@ const canShowApplicationsTab = (user) => {
 
         const [analyticsResult, requestsResult, interviewsResult, clientsResult, publicAppsResult, pendingSharesResult] = await Promise.allSettled([
             analyticsPromise,
-            api.get('/ta/hiring-request', createNoCacheRequestConfig({ page: 1, limit: 'all' })),
+            api.get('/ta/hiring-request', createNoCacheRequestConfig({ page: 1, limit: 100 })),
             api.get('/ta/candidates/my/interviews', createNoCacheRequestConfig()),
             refreshTAClientsCache(),
             api.get('/ta/public-applications', createNoCacheRequestConfig()),
@@ -3773,7 +3780,9 @@ const canShowApplicationsTab = (user) => {
 
     const renderApplications = () => (
         <div className="space-y-6">
-            <PublicApplicationsView />
+            <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                <PublicApplicationsView />
+            </Suspense>
         </div>
     );
 

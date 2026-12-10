@@ -1,4 +1,4 @@
-import * as ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { format } from 'date-fns';
 import api from '@/lib/apiClient';
@@ -209,6 +209,7 @@ export const exportCandidatesToExcel = async ({
             { title: 'Final Status & Decision', subHeaders: [PROFILE_SHORTLISTED_HEADER, 'Final Scoring', 'Profile Shared', 'Shortlisted (Phase 2)', 'Selected (Phase 2)', 'Interviewer Feedback (Phase 2)', 'Interview Status (Phase2)', 'Reason', 'Decision Status (Auto-calculated)'], width: 9 }
         ].filter(sec => sec.width > 0);
 
+        const ExcelJS = await loadExcelJS();
         const workbook = new ExcelJS.Workbook();
         const sheet = workbook.addWorksheet('Candidates');
         const validationSheet = workbook.addWorksheet('_ValidationLists');

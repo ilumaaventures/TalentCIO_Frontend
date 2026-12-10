@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider } from '@/features/auth/context/AuthContext';
 import { ClientAuthProvider } from '@/features/client-portal/context/ClientAuthContext';
 import { Toaster } from 'react-hot-toast';
@@ -96,7 +96,13 @@ const ClientPortalLayout = lazy(() => import('@/features/client-portal/component
 
 import ProtectedRoute from '@/app/guards/ProtectedRoute';
 import SystemRoute from '@/app/guards/SystemRoute';
-import Layout from '@/app/layouts/Layout';
+const Layout = lazy(() => import('@/app/layouts/Layout'));
+
+const ClientPortalScope = () => (
+  <ClientAuthProvider>
+    <Outlet />
+  </ClientAuthProvider>
+);
 import {
   ADMIN_ROLES,
   ATTENDANCE_SETTINGS_PERMISSIONS,
@@ -150,8 +156,7 @@ function App() {
     <Provider store={store}>
       <Router>
         <AuthProvider>
-          <ClientAuthProvider>
-            {typeof document !== 'undefined' ? createPortal(
+          {typeof document !== 'undefined' ? createPortal(
               <Toaster 
                 position="top-right" 
                 containerStyle={{ zIndex: 9999999 }}
@@ -173,17 +178,19 @@ function App() {
                   <Route path="/pre-onboarding/portal" element={<PreOnboardingPortal />} />
 
                   {/* Client Portal Routes */}
-                  <Route path="/client-portal/login" element={<ClientLogin />} />
-                  <Route path="/client-portal/forgot-password" element={<ClientForgotPassword />} />
-                  <Route path="/client-portal/accept-invite" element={<ClientAcceptInvite />} />
-                  <Route element={<ClientProtectedRoute />}>
-                    <Route element={<ClientPortalLayout />}>
-                      <Route path="/client-portal" element={<ClientDashboard />} />
-                      <Route path="/client-portal/requisitions" element={<ClientRequisitions />} />
-                      <Route path="/client-portal/requisitions/:id" element={<ClientRequisitionDetails />} />
-                      <Route path="/client-portal/candidates/:id" element={<ClientCandidateDetails />} />
-                      <Route path="/client-portal/interviews" element={<ClientInterviews />} />
-                      <Route path="/client-portal/team" element={<ClientTeam />} />
+                  <Route element={<ClientPortalScope />}>
+                    <Route path="/client-portal/login" element={<ClientLogin />} />
+                    <Route path="/client-portal/forgot-password" element={<ClientForgotPassword />} />
+                    <Route path="/client-portal/accept-invite" element={<ClientAcceptInvite />} />
+                    <Route element={<ClientProtectedRoute />}>
+                      <Route element={<ClientPortalLayout />}>
+                        <Route path="/client-portal" element={<ClientDashboard />} />
+                        <Route path="/client-portal/requisitions" element={<ClientRequisitions />} />
+                        <Route path="/client-portal/requisitions/:id" element={<ClientRequisitionDetails />} />
+                        <Route path="/client-portal/candidates/:id" element={<ClientCandidateDetails />} />
+                        <Route path="/client-portal/interviews" element={<ClientInterviews />} />
+                        <Route path="/client-portal/team" element={<ClientTeam />} />
+                      </Route>
                     </Route>
                   </Route>
 
@@ -530,7 +537,6 @@ function App() {
               </Routes>
             </Suspense>
           </ErrorBoundary>
-          </ClientAuthProvider>
         </AuthProvider>
       </Router>
     </Provider>

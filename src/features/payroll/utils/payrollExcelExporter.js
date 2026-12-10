@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -22,6 +22,7 @@ export const exportBulkSalaryToExcel = async ({
   const toastId = toast.loading('Generating formatted Excel spreadsheet...');
 
   try {
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Talentcio HRMS';
     workbook.lastModifiedBy = 'Talentcio HRMS';

@@ -9,8 +9,16 @@ const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
 
 const isStandalonePublicRoute = (pathname = '') => (
   String(pathname || '').startsWith('/pre-onboarding')
+  || String(pathname || '').startsWith('/client-portal')
+  || pathname === '/login'
+  || pathname === '/auth/handoff'
   || pathname === '/reset-password'
 );
+
+const shouldSkipInitialProfileLoad = () => {
+  if (typeof window === 'undefined') return false;
+  return isStandalonePublicRoute(window.location.pathname) && !hasAuthSessionHint();
+};
 
 const normalizeUserPayload = (rawUser = null) => {
   if (!rawUser) return rawUser;
@@ -250,10 +258,13 @@ export const checkImpersonationStatus = createAsyncThunk(
   }
 );
 
+const initialUser = getInitialUser();
+const initialToken = hasAuthSessionHint();
+
 const initialState = {
-  user: getInitialUser(),
-  token: hasAuthSessionHint(),
-  loading: true,
+  user: initialUser,
+  token: initialToken,
+  loading: !shouldSkipInitialProfileLoad() && !(initialUser && initialToken),
   invalidWorkspace: false,
   workspace: null,
   activeRequestId: null,
@@ -298,7 +309,9 @@ const authSlice = createSlice({
       })
       // Track activeRequestId on pending actions to guard against stale responses
       .addCase(loadProfile.pending, (state, action) => {
-        state.loading = true;
+        if (!state.user) {
+          state.loading = true;
+        }
         state.activeRequestId = action.meta.requestId;
       })
       .addCase(refreshProfile.pending, (state, action) => {

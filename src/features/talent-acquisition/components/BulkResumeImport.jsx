@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, CheckCircle, XCircle, AlertCircle, Loader, ArrowRight, FileArchive } from 'lucide-react';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
-import JSZip from 'jszip';
+import { loadJSZip } from '@/lib/dynamicLibs';
 
 const normalizeDuplicateValue = (value) => String(value || '').trim().toLowerCase();
 
@@ -121,6 +121,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 const file = files[i];
                 const fileNameLower = file.name.toLowerCase();
                 if (fileNameLower.endsWith('.zip')) {
+                    const JSZip = await loadJSZip();
                     const zip = new JSZip();
                     const contents = await zip.loadAsync(file);
                     

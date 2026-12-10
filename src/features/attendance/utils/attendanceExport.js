@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import api from '@/lib/apiClient';
@@ -21,6 +21,7 @@ export const exportMonthlyTimesheet = async ({
     timesheetSummary = null
 }) => {
     try {
+        const ExcelJS = await loadExcelJS();
         const workbook = new ExcelJS.Workbook();
         const sheet = workbook.addWorksheet('Monthly Timesheet');
 
@@ -210,6 +211,7 @@ export const exportAttendanceReport = async ({
     computedFlexibleOffDays = []
 }) => {
     try {
+        const ExcelJS = await loadExcelJS();
         const workbook = new ExcelJS.Workbook();
         const sheet = workbook.addWorksheet('Attendance Report');
 
@@ -337,6 +339,7 @@ export const exportTeamReport = async ({
             return;
         }
 
+        const ExcelJS = await loadExcelJS();
         const workbook = new ExcelJS.Workbook();
         const worksheet = workbook.addWorksheet('Team Attendance');
 

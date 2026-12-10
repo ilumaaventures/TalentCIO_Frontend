@@ -1,5 +1,5 @@
 import api from '@/lib/apiClient';
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 
 export const DEFAULT_ATTENDANCE_SHIFTS = [
@@ -187,6 +187,7 @@ export const buildAttendanceWorkbook = async (targetUser, year, month, holidaysD
 
     const history = historyRes.data?.history || historyRes.data || [];
     const holidaysData = holidaysRes.data || [];
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Attendance Report');
     const reportDate = new Date(year, month - 1, 1);
@@ -343,6 +344,7 @@ export const buildBulkTimesheetWorkbook = async ({
     includeTimesheets = true,
     reportTitle = 'Performance Management Report'
 }) => {
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     const existingNames = new Set();
     const allTimeMode = isAllTime || month === 'all' || month === 'All Time' || month === 'all_time';
@@ -647,6 +649,7 @@ export const buildBulkAttendanceWorkbook = async ({
     exportOptions = {},
     users = []
 }) => {
+    const ExcelJS = await loadExcelJS();
     const workbook = new ExcelJS.Workbook();
     const existingNames = new Set();
     const [yearNum, monthNum] = (month || format(new Date(), 'yyyy-MM')).split('-').map(Number);

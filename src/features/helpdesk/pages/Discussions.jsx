@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import * as ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { Download, Loader } from 'lucide-react';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -762,6 +762,7 @@ const Discussions = () => {
                 return;
             }
 
+            const ExcelJS = await loadExcelJS();
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Discussions');
 

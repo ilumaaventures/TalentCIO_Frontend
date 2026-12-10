@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
 import { format, isToday, isYesterday, startOfMonth, endOfMonth, subDays, subMonths } from 'date-fns';
-import ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import toast from 'react-hot-toast';
 import projectService from '../services/projectService';
@@ -648,6 +648,7 @@ export const UserPerformanceTrace = ({
       const projectName = project?.name || 'Project';
       const clientName = project?.client?.name || (typeof project?.client === 'string' ? project.client : 'N/A');
 
+      const ExcelJS = await loadExcelJS();
       const workbook = new ExcelJS.Workbook();
       workbook.creator = 'Talentcio HRMS';
       workbook.created = new Date();

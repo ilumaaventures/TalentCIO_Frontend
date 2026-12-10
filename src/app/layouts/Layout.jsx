@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '@/components/navigation/Sidebar';
 import Topbar from '@/components/navigation/Topbar';
@@ -6,8 +6,6 @@ import { Loader } from 'lucide-react';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import api from '@/lib/apiClient';
 import socket from '@/lib/socket';
-import AnnouncementUnreadModal from '@/features/announcements/components/AnnouncementUnreadModal';
-import BirthdayCelebrationModal from '@/components/common/BirthdayCelebrationModal';
 import DossierGateBanner from '@/features/employee-dossier/components/DossierGateBanner';
 import ImpersonationBanner from '@/components/common/ImpersonationBanner';
 import {
@@ -19,6 +17,9 @@ import {
     storeAcknowledgedAnnouncementIds,
     REACTION_TYPES,
 } from '@/features/announcements/utils/announcementUtils';
+
+const AnnouncementUnreadModal = lazy(() => import('@/features/announcements/components/AnnouncementUnreadModal'));
+const BirthdayCelebrationModal = lazy(() => import('@/components/common/BirthdayCelebrationModal'));
 
 const Layout = () => {
     const navigate = useNavigate();
@@ -149,7 +150,7 @@ const Layout = () => {
 
         try {
             setAnnouncementGateLoading(true);
-            const response = await api.get(`/announcements?limit=20&_t=${Date.now()}`);
+            const response = await api.get('/announcements?limit=20');
             if (!isMountedRef.current) return;
 
             const announcements = sortAnnouncementsByPublishedAt(
@@ -326,25 +327,27 @@ const Layout = () => {
                 </div>
             </main>
 
-            {unreadAnnouncements.length > 0 ? (
-                <AnnouncementUnreadModal
-                    announcements={unreadAnnouncements}
-                    activeIndex={announcementIndex}
-                    acknowledged={announcementConfirmed}
-                    onAcknowledgedChange={setAnnouncementConfirmed}
-                    onContinue={handleAnnouncementContinue}
-                    reactionTypes={REACTION_TYPES}
-                    reactionLoadingKey={reactionLoadingKey}
-                    onReact={handleReaction}
-                />
-            ) : null}
+            <Suspense fallback={null}>
+                {unreadAnnouncements.length > 0 ? (
+                    <AnnouncementUnreadModal
+                        announcements={unreadAnnouncements}
+                        activeIndex={announcementIndex}
+                        acknowledged={announcementConfirmed}
+                        onAcknowledgedChange={setAnnouncementConfirmed}
+                        onContinue={handleAnnouncementContinue}
+                        reactionTypes={REACTION_TYPES}
+                        reactionLoadingKey={reactionLoadingKey}
+                        onReact={handleReaction}
+                    />
+                ) : null}
 
-            {showBirthdayModal && (
-                <BirthdayCelebrationModal
-                    employeeName={birthdayEmployeeName}
-                    onClose={() => setShowBirthdayModal(false)}
-                />
-            )}
+                {showBirthdayModal && (
+                    <BirthdayCelebrationModal
+                        employeeName={birthdayEmployeeName}
+                        onClose={() => setShowBirthdayModal(false)}
+                    />
+                )}
+            </Suspense>
         </div>
     );
 };

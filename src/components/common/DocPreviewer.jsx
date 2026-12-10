@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { renderAsync } from 'docx-preview';
 import axios from 'axios';
 import { FileText, Download, Loader2, AlertCircle } from 'lucide-react';
 
@@ -62,6 +61,8 @@ export default function DocPreviewer({ url, file, className = "w-full h-full min
                     }
 
                     if (buffer && docxContainerRef.current && isSubscribed) {
+                        const { renderAsync } = await import('docx-preview');
+                        if (!docxContainerRef.current || !isSubscribed) return;
                         await renderAsync(buffer, docxContainerRef.current, null, {
                             className: "docx-preview-rendered",
                             inWrapper: false,

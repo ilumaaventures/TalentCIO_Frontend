@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Download, Loader2, Info } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { loadXLSX } from '@/lib/dynamicLibs';
 import api from '@/lib/apiClient';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import PayrollSettings from '@/features/settings/pages/PayrollSettings';
@@ -485,8 +485,10 @@ const SalaryCalculator = ({ embedded = false }) => {
     }
   };
 
-  const handleDownloadBreakup = () => {
+  const handleDownloadBreakup = async () => {
     if (!result || !result.master) return;
+
+    const XLSX = await loadXLSX();
 
     const data = [
       ['SIMULATED SALARY BREAKUP / CTC STRUCTURE', ''],

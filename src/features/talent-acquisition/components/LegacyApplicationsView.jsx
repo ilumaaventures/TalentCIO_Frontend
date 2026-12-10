@@ -9,7 +9,7 @@ import {
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import * as ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import Skeleton from '@/components/ui/Skeleton';
@@ -665,6 +665,7 @@ const LegacyApplicationsView = ({ hiringRequestId }) => {
                 return value;
             };
 
+            const ExcelJS = await loadExcelJS();
             const workbook = new ExcelJS.Workbook();
             const validationSheet = workbook.addWorksheet('_ValidationLists');
             const buildValidationRangeFormula = (columnLetter, itemCount) => (

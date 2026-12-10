@@ -4,7 +4,7 @@ import { ArrowRight, ArrowRightLeft, Calendar, CheckCircle, Clock3, Download, Ey
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import * as ExcelJS from 'exceljs';
+import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
 import api from '@/lib/apiClient';
 import Skeleton from '@/components/ui/Skeleton';
@@ -1194,6 +1194,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                 { title: 'Final Status & Decision', subHeaders: ['Profile Shortlisted (Yes/No)', 'Final Scoring', 'Profile Shared', 'Interview Status', 'Reason', 'Decision Status (Auto-calculated)'], width: 6 }
             ].filter((section) => section.width > 0);
 
+            const ExcelJS = await loadExcelJS();
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Candidates');
             const validationSheet = workbook.addWorksheet('_ValidationLists');

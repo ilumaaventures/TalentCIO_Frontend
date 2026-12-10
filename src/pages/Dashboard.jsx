@@ -200,7 +200,12 @@ const Dashboard = () => {
             setProjects(payload.projects || []);
         };
 
+        let lastDashboardFetchAt = 0;
+
         const fetchDashboardData = async (skipCache = false) => {
+            if (skipCache && (Date.now() - lastDashboardFetchAt) < 30000) {
+                return;
+            }
             const cached = skipCache ? null : readCache();
 
             // 1. Show cached data instantly on first mount (no loading delay)
@@ -212,6 +217,7 @@ const Dashboard = () => {
 
 
             // 2. Always fetch fresh data in background
+            lastDashboardFetchAt = Date.now();
             try {
                 setAttendanceLoading(true);
                 const res = await api.get(`/dashboard?attendanceLimit=${attendanceLimit}`);
@@ -284,7 +290,7 @@ const Dashboard = () => {
         const fetchFeaturedAnnouncements = async () => {
             try {
                 setAnnouncementsLoading(true);
-                const response = await api.get(`/announcements?featured=true&limit=3&_t=${Date.now()}`);
+                const response = await api.get('/announcements?featured=true&limit=3');
                 if (!isMounted) return;
                 setFeaturedAnnouncements(Array.isArray(response.data?.announcements) ? response.data.announcements : []);
             } catch (error) {

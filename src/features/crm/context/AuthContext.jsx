@@ -7,10 +7,10 @@ export const AuthProvider = ({ children }) => {
   const { user, logout, refreshProfile } = useTalentAuth();
 
   useEffect(() => {
-    if (refreshProfile) {
+    if (!user && refreshProfile) {
       refreshProfile().catch(() => {});
     }
-  }, [refreshProfile]);
+  }, [user, refreshProfile]);
 
   const formattedUser = user ? {
     ...user,

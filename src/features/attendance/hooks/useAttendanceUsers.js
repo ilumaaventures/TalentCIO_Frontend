@@ -21,7 +21,7 @@ export const useAttendanceUsers = ({
         setLoadingUsers(true);
         try {
             if (canViewAllUsers) {
-                const res = await api.get('/admin/users');
+                const res = await api.get('/admin/users?minimal=true');
                 setUsersList(res.data);
                 setUsersLoaded(true);
             } else if (isManager) {
