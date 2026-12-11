@@ -19,13 +19,13 @@ const getMutationMarker = () => readStorageCache(localStorage, TA_MUTATION_MARKE
 
 const TA_MUTATION_BYPASS_WINDOW_MS = 5000;
 
-export const createNoCacheRequestConfig = (params = {}) => {
+export const createNoCacheRequestConfig = (params = {}, { force = false } = {}) => {
     const marker = getMutationMarker();
     const recentlyMutated = Boolean(
         marker?.updatedAt && (Date.now() - marker.updatedAt) < TA_MUTATION_BYPASS_WINDOW_MS
     );
 
-    if (!recentlyMutated) {
+    if (!force && !recentlyMutated) {
         return Object.keys(params).length > 0 ? { params } : {};
     }
 

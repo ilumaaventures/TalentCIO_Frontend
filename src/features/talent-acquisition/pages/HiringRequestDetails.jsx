@@ -233,7 +233,7 @@ const HiringRequestDetails = () => {
     const fetchRequest = useCallback(async ({ force = false } = {}) => {
         try {
             setLoading(true);
-            const res = await api.get(`/ta/hiring-request/${id}`, force ? createNoCacheRequestConfig() : undefined);
+            const res = await api.get(`/ta/hiring-request/${id}`, force ? createNoCacheRequestConfig({}, { force: true }) : undefined);
             const data = res.data?.hiringRequest || res.data;
             setRequest(data);
         } catch (error) {
