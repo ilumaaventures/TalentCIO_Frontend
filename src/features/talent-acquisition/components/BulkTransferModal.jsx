@@ -18,6 +18,7 @@ const BulkTransferModal = ({
     const [targetRequisitionId, setTargetRequisitionId] = useState('');
     const [search, setSearch] = useState('');
     const [includeInterviewDetails, setIncludeInterviewDetails] = useState(true);
+    const [transferToPublicApplications, setTransferToPublicApplications] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
@@ -26,6 +27,7 @@ const BulkTransferModal = ({
         setTargetRequisitionId('');
         setSearch('');
         setIncludeInterviewDetails(true);
+        setTransferToPublicApplications(false);
     }, [isOpen, initialSelectedIds]);
 
     useEffect(() => {
@@ -78,8 +80,8 @@ const BulkTransferModal = ({
             toast.error('Select at least one candidate.');
             return;
         }
-        if (!targetRequisitionId) {
-            toast.error('Select a target requisition.');
+        if (!targetRequisitionId && !transferToPublicApplications) {
+            toast.error('Select a target requisition or check Transfer to Public Applications.');
             return;
         }
 
@@ -87,10 +89,11 @@ const BulkTransferModal = ({
             setSubmitting(true);
             const payload = {
                 includeInterviewDetails,
+                transferToPublicApplications,
                 transfers: selectedIds.map((candidateId) => ({
                     candidateId,
                     fromRequisitionId: fromHiringRequestId,
-                    toRequisitionId: targetRequisitionId,
+                    toRequisitionId: targetRequisitionId || null,
                     includeInterviewDetails
                 }))
             };
@@ -212,6 +215,25 @@ const BulkTransferModal = ({
                                         </span>
                                         <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                                             Preserve or update interview rounds, interviewer ratings, feedback, and pipeline decisions in the target requisition.
+                                        </p>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 transition-colors hover:border-slate-300">
+                                <label className="flex cursor-pointer items-start gap-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={transferToPublicApplications}
+                                        onChange={(e) => setTransferToPublicApplications(e.target.checked)}
+                                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    />
+                                    <div className="select-none">
+                                        <span className="text-xs font-bold text-slate-800">
+                                            Transfer to Public Applications
+                                        </span>
+                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                                            Add selected candidate(s) to the Public Applications page (under the target requisition if selected, or general public applications).
                                         </p>
                                     </div>
                                 </label>
