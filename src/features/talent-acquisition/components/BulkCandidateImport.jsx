@@ -985,7 +985,8 @@ const BulkCandidateImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess
                     status: normalizeDynamicImportStatus(row.data.status),
                     interviewRounds: processedRounds,
                     // Signal to backend that profileShared was explicitly set from the column (not auto-derived)
-                    _explicitProfileShared: row.data._explicitProfileShared
+                    _explicitProfileShared: row.data._explicitProfileShared,
+                    suppressNotification: true
                 };
 
                 const response = await api.post('/ta/candidates', importPayload);
@@ -1006,6 +1007,11 @@ const BulkCandidateImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess
         }
 
         setImportResults(results);
+        if (results.imported.length > 0 && hiringRequestId) {
+            api.post(`/ta/hiring-request/${hiringRequestId}/notify-candidates-added`, {
+                count: results.imported.length
+            }).catch(() => {});
+        }
         setImporting(false);
         setActiveTab('summary');
     };

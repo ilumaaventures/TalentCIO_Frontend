@@ -165,6 +165,17 @@ const getPageMetadata = (pathname) => {
     if (pathname === '/ta' || pathname.startsWith('/ta/')) {
         return { title: 'Talent Acquisition', subtitle: 'Recruitment & candidate pipeline' };
     }
+    if (pathname === '/recruitment' || pathname.startsWith('/recruitment/')) {
+        const bucketMatch = pathname.match(/^\/recruitment\/positions\/([^/]+)\/bucket\/?$/);
+        if (bucketMatch) {
+            return {
+                title: 'Approved Candidate Bucket',
+                subtitle: '',
+                back: '/recruitment?tab=buckets'
+            };
+        }
+        return { title: 'Recruitment', subtitle: '' };
+    }
     if (pathname === '/settings/email') {
         return { title: 'Email Settings', subtitle: 'SMTP & email configurations' };
     }
@@ -212,6 +223,7 @@ const Topbar = ({ toggleSidebar }) => {
     const [showDropdown, setShowDropdown] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const [showSubmitClaimModal, setShowSubmitClaimModal] = useState(false);
+    const [bucketCounts, setBucketCounts] = useState(null);
 
     const dropdownRef = useRef(null);
     const profileMenuRef = useRef(null);
@@ -257,6 +269,12 @@ const Topbar = ({ toggleSidebar }) => {
             console.error('Failed to fetch notification bootstrap:', error);
         }
     }, [hasTalentAcquisition]);
+
+    useEffect(() => {
+        const handleBucketCounts = (e) => setBucketCounts(e.detail || null);
+        window.addEventListener('recruitment:bucket-counts', handleBucketCounts);
+        return () => window.removeEventListener('recruitment:bucket-counts', handleBucketCounts);
+    }, []);
 
     useEffect(() => {
         navigateRef.current = navigate;
@@ -548,6 +566,9 @@ const Topbar = ({ toggleSidebar }) => {
                         }
                         const pageInfo = getPageMetadata(location.pathname);
                         if (!pageInfo) return null;
+                        const subtitle = pageInfo.title === 'Approved Candidate Bucket' && bucketCounts
+                            ? `Total Resumes: ${bucketCounts.total ?? 0} | Approved: ${bucketCounts.approved ?? 0} | Pending: ${bucketCounts.pending ?? 0} | Rejected: ${bucketCounts.rejected ?? 0}`
+                            : pageInfo.subtitle;
                         return (
                             <div className="hidden md:flex items-center gap-3">
                                 {pageInfo.back && (
@@ -563,8 +584,8 @@ const Topbar = ({ toggleSidebar }) => {
                                 )}
                                 <div>
                                     <h1 className="text-sm font-bold text-slate-800 leading-none">{pageInfo.title}</h1>
-                                    {pageInfo.subtitle && (
-                                        <p className="text-[11px] text-slate-400 mt-1 leading-none">{pageInfo.subtitle}</p>
+                                    {subtitle && (
+                                        <p className="text-[11px] text-slate-400 mt-1 leading-none">{subtitle}</p>
                                     )}
                                 </div>
                             </div>
@@ -575,6 +596,18 @@ const Topbar = ({ toggleSidebar }) => {
                 <div className="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
                     {/* Live Clock Ticker - Visible Everywhere on Navbar */}
                     <LiveClock />
+
+                    {/* Quick Action - Only on /recruitment */}
+                    {(location.pathname === '/recruitment' || location.pathname === '/recruitment/') && (
+                        <button
+                            type="button"
+                            onClick={() => navigate('/recruitment/positions/new')}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                        >
+                            <Plus size={13} />
+                            <span>Create Position / Upload JD</span>
+                        </button>
+                    )}
 
                     {/* Quick Actions - Only on My Space (/ess) */}
                     {location.pathname === '/ess' && (

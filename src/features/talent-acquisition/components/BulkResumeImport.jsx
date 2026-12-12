@@ -288,6 +288,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
         setProgress({ current: 0, total: validData.length, success: 0, failed: 0 });
 
         let anySuccess = false;
+        let successCount = 0;
         let firstFailureMessage = '';
 
         for (let i = 0; i < validData.length; i++) {
@@ -313,7 +314,8 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                     niceToHaveSkills: dataItem.niceToHaveSkills,
                     source: 'Direct Upload',
                     status: '',
-                    allowOwnedDuplicateUpdate: true
+                    allowOwnedDuplicateUpdate: true,
+                    suppressNotification: true
                 };
 
                 const createRes = await api.post('/ta/candidates', candidatePayload);
@@ -326,6 +328,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 ));
                 
                 anySuccess = true;
+                successCount += 1;
                 setProgress(p => ({ ...p, current: i + 1, success: p.success + 1 }));
             } catch (error) {
                 console.error(`Error importing ${dataItem.fileName}:`, error);
@@ -346,6 +349,11 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
 
         setIsImporting(false);
         if (anySuccess) {
+            if (successCount > 0 && hiringRequestId) {
+                api.post(`/ta/hiring-request/${hiringRequestId}/notify-candidates-added`, {
+                    count: successCount
+                }).catch(() => {});
+            }
             toast.success(`Successfully processed resumes!`);
             if (onImportSuccess) onImportSuccess();
         } else if (firstFailureMessage) {
