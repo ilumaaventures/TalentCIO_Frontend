@@ -230,10 +230,10 @@ const BulkTransferModal = ({
                                     />
                                     <div className="select-none">
                                         <span className="text-xs font-bold text-slate-800">
-                                            Transfer to Public Applications
+                                            Also transfer public applications
                                         </span>
                                         <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                                            Add selected candidate(s) to the Public Applications page (under the target requisition if selected, or general public applications).
+                                            Copy public applications from the source requisition to the target requisition&apos;s Public Applications page (creates the tab if not present).
                                         </p>
                                     </div>
                                 </label>
