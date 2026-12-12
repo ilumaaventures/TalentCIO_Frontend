@@ -177,7 +177,9 @@ const CreateHiringRequest = () => {
         isPublic: false,
         isJobVisible: false,
         isResourceGatewayPublic: false,
-        wasEverPublished: false
+        wasEverPublished: false,
+        resumeNotificationEnabled: false,
+        resumeNotificationEmail: ''
     });
 
     const [searchParams] = useSearchParams();
@@ -295,7 +297,9 @@ const CreateHiringRequest = () => {
                         isPublic: Boolean(data.isPublic),
                         isJobVisible: Boolean(data.isJobVisible ?? data.isPublic),
                         isResourceGatewayPublic: Boolean(data.isResourceGatewayPublic),
-                        wasEverPublished: Boolean(data.wasEverPublished || data.isPublic || data.isResourceGatewayPublic)
+                        wasEverPublished: Boolean(data.wasEverPublished || data.isPublic || data.isResourceGatewayPublic),
+                        resumeNotificationEnabled: Boolean(data.resumeNotificationSettings?.enabled),
+                        resumeNotificationEmail: data.resumeNotificationSettings?.recipientEmail || ''
                     });
                     setSelectedPhaseTemplateId(
                         data.useDynamicPhases && data.phaseTemplateId
@@ -367,6 +371,12 @@ const CreateHiringRequest = () => {
     const handleSubmit = async (isDraft) => {
         try {
             setLoading(true);
+
+            if (formData.resumeNotificationEnabled && !String(formData.resumeNotificationEmail || '').trim()) {
+                toast.error('Please enter a recipient email address for resume notifications');
+                setLoading(false);
+                return;
+            }
 
             // 1. Validation Logic
             if (!isDraft) {
@@ -479,7 +489,13 @@ const CreateHiringRequest = () => {
                 isPublic: Boolean(formData.isPublic),
                 isJobVisible: Boolean(formData.isJobVisible ?? formData.isPublic),
                 isResourceGatewayPublic: Boolean(formData.isResourceGatewayPublic),
-                wasEverPublished: Boolean(formData.wasEverPublished || formData.isPublic || formData.isResourceGatewayPublic)
+                wasEverPublished: Boolean(formData.wasEverPublished || formData.isPublic || formData.isResourceGatewayPublic),
+                resumeNotificationSettings: {
+                    enabled: Boolean(formData.resumeNotificationEnabled),
+                    recipientEmail: formData.resumeNotificationEnabled
+                        ? String(formData.resumeNotificationEmail || '').trim()
+                        : ''
+                }
             };
 
             if (id) {
@@ -919,6 +935,40 @@ const CreateHiringRequest = () => {
                                 >
                                     View File
                                 </a>
+                            </div>
+                        )}
+                    </div>
+                </Section>
+
+                <Section title="5. Resume Email Notifications" icon={FileText}>
+                    <div className="md:col-span-2 space-y-4">
+                        <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                name="resumeNotificationEnabled"
+                                checked={Boolean(formData.resumeNotificationEnabled)}
+                                onChange={(e) => setFormData((prev) => ({
+                                    ...prev,
+                                    resumeNotificationEnabled: e.target.checked,
+                                    resumeNotificationEmail: e.target.checked ? prev.resumeNotificationEmail : ''
+                                }))}
+                                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="text-sm font-medium text-slate-700">
+                                Do you want to receive email notifications when resumes are added?
+                            </span>
+                        </label>
+                        {formData.resumeNotificationEnabled && (
+                            <div className="max-w-md">
+                                <Input
+                                    label="Recipient Email Address"
+                                    name="resumeNotificationEmail"
+                                    type="email"
+                                    required
+                                    value={formData.resumeNotificationEmail}
+                                    onChange={handleChange}
+                                    placeholder="e.g. hiring.manager@company.com"
+                                />
                             </div>
                         )}
                     </div>

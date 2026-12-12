@@ -81,6 +81,17 @@ const CrmApp          = lazy(() => import('@/features/crm/pages/CrmApp'));
 const PerformanceApp   = lazy(() => import('@/features/performance/pages/PerformanceApp'));
 const MySpacePerformance = lazy(() => import('@/features/ess/pages/MySpacePerformance'));
 
+// Smart Recruitment & ATS Pages (Isolated New Module)
+const RecruitmentHubPage = lazy(() => import('@/features/recruitment/pages/RecruitmentHubPage'));
+const PositionEditorPage = lazy(() => import('@/features/recruitment/pages/PositionEditorPage'));
+const AiScreeningDashboardPage = lazy(() => import('@/features/recruitment/pages/AiScreeningDashboardPage'));
+const SmartReviewWorkspacePage = lazy(() => import('@/features/recruitment/pages/SmartReviewWorkspacePage'));
+const ApprovedBucketPage = lazy(() => import('@/features/recruitment/pages/ApprovedBucketPage'));
+const RecruitmentAnalyticsPage = lazy(() => import('@/features/recruitment/pages/RecruitmentAnalyticsPage'));
+const VendorLoginPage = lazy(() => import('@/features/recruitment/pages/VendorLoginPage'));
+const VendorPortalPage = lazy(() => import('@/features/recruitment/pages/VendorPortalPage'));
+const ClientReviewPortalPage = lazy(() => import('@/features/recruitment/pages/ClientReviewPortalPage'));
+
 // Client Portal Pages
 const ClientLogin = lazy(() => import('@/features/client-portal/pages/ClientLogin'));
 const ClientForgotPassword = lazy(() => import('@/features/client-portal/pages/ClientForgotPassword'));
@@ -176,6 +187,9 @@ function App() {
                   <Route path="/reset-password" element={<OTPReset />} />
                   <Route path="/pre-onboarding/login" element={<PreOnboardingLogin />} />
                   <Route path="/pre-onboarding/portal" element={<PreOnboardingPortal />} />
+                  <Route path="/recruitment/vendor-login" element={<VendorLoginPage />} />
+                  <Route path="/recruitment/vendor-portal" element={<VendorPortalPage />} />
+                  <Route path="/recruitment/client-review/:token" element={<ClientReviewPortalPage />} />
 
                   {/* Client Portal Routes */}
                   <Route element={<ClientPortalScope />}>
@@ -327,6 +341,15 @@ function App() {
                       )} />
                       <Route path="/ta/interview-analytics" element={<InterviewAnalytics />} />
                     </Route>
+
+                    {/* Smart Recruitment & ATS (Isolated New Module) */}
+                    <Route path="/recruitment" element={<RecruitmentHubPage />} />
+                    <Route path="/recruitment/positions/new" element={<PositionEditorPage />} />
+                    <Route path="/recruitment/positions/:id/edit" element={<PositionEditorPage />} />
+                    <Route path="/recruitment/positions/:positionId/ai-screening" element={<AiScreeningDashboardPage />} />
+                    <Route path="/recruitment/positions/:positionId/review" element={<SmartReviewWorkspacePage />} />
+                    <Route path="/recruitment/positions/:positionId/bucket" element={<ApprovedBucketPage />} />
+                    <Route path="/recruitment/analytics" element={<RecruitmentAnalyticsPage />} />
 
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/announcements" element={(

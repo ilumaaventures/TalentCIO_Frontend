@@ -40,6 +40,7 @@ import {
   Trash2,
   TrendingUp,
   UserPlus,
+  UserSearch,
   Users,
   Workflow,
   X
@@ -192,7 +193,10 @@ const Sidebar = ({ isOpen, onClose }) => {
     : (!canViewTAAnalytics && requestedTATab === 'overview')
       ? 'requisitions'
       : (requestedTATab || (canViewTAAnalytics ? 'overview' : 'requisitions'));
-  const isTalentAcquisitionRoute = location.pathname === '/ta' || location.pathname.startsWith('/ta/');
+  const isTalentAcquisitionRoute = location.pathname === '/ta'
+    || location.pathname.startsWith('/ta/')
+    || location.pathname === '/recruitment'
+    || location.pathname.startsWith('/recruitment/');
   const isCrmRoute = location.pathname === '/crm' || location.pathname.startsWith('/crm/');
   const isMySpaceRoute = location.pathname.startsWith('/ess')
     || location.pathname === '/performance'
@@ -553,16 +557,29 @@ const Sidebar = ({ isOpen, onClose }) => {
                   const Icon = item.icon;
                   const isDashboardViewActive = location.pathname === '/ta' && currentTATab === item.id;
 
+                  const isRecruitmentActive = location.pathname === '/recruitment' || location.pathname.startsWith('/recruitment/');
+
                   return (
-                    <Link
-                      key={item.id}
-                      to={`/ta?tab=${item.id}`}
-                      className={getSidebarLinkClass(isDashboardViewActive)}
-                      onClick={onClose}
-                    >
-                      <Icon size={18} />
-                      <span>{item.label}</span>
-                    </Link>
+                    <React.Fragment key={item.id}>
+                      <Link
+                        to={`/ta?tab=${item.id}`}
+                        className={getSidebarLinkClass(isDashboardViewActive)}
+                        onClick={onClose}
+                      >
+                        <Icon size={18} />
+                        <span>{item.label}</span>
+                      </Link>
+                      {item.id === 'clients' && (canAccessTA || Boolean(user)) && (
+                        <Link
+                          to="/recruitment"
+                          className={getSidebarLinkClass(isRecruitmentActive)}
+                          onClick={onClose}
+                        >
+                          <UserSearch size={18} />
+                          <span>Recruitment</span>
+                        </Link>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </div>
