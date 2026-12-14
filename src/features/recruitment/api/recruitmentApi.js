@@ -133,7 +133,7 @@ export const recruitmentApi = {
 
   // Send to Client & Submissions
   prepareClientSubmission: (positionId, candidateIds = []) => getClient().post(`/recruitment/positions/${positionId}/send-to-client/prepare`, { candidateIds }).then((r) => r.data),
-  sendToClient: (positionId, payload) => getClient().post(`/recruitment/positions/${positionId}/send-to-client`, payload).then((r) => r.data),
+  sendToClient: (positionId, payload) => getClient().post(`/recruitment/positions/${positionId}/send-to-client`, payload, { timeout: 180000 }).then((r) => r.data),
   listClientSubmissions: (params = {}) => getClient().get('/recruitment/client-submissions', { params }).then((r) => r.data),
   downloadSubmissionBundle: (submissionId, bundleType) => getClient().get(`/recruitment/client-submissions/${submissionId}/bundle/${bundleType}`, { responseType: 'blob' }),
 

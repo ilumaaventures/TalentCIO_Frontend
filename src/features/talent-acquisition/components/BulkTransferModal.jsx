@@ -99,7 +99,21 @@ const BulkTransferModal = ({
             };
 
             const response = await api.post('/ta/transfer-candidates-bulk', payload);
-            const count = response.data.transferred ?? response.data.results?.transferred?.length ?? selectedIds.length;
+            const count = response.data.transferred ?? response.data.results?.transferred?.length ?? 0;
+            const failedCount = response.data.failed ?? response.data.results?.failed?.length ?? 0;
+            const skippedCount = response.data.skipped ?? response.data.results?.skipped?.length ?? 0;
+
+            if (count === 0 && failedCount > 0) {
+                const firstErr = response.data.results?.failed?.[0]?.error;
+                toast.error(firstErr ? `Failed to transfer candidates: ${firstErr}` : 'Failed to transfer candidates');
+                return;
+            }
+            if (count === 0 && skippedCount > 0) {
+                const firstReason = response.data.results?.skipped?.[0]?.reason;
+                toast.error(firstReason || 'No candidates were transferred');
+                return;
+            }
+
             toast.success(`Transferred ${count} candidate${count !== 1 ? 's' : ''}`);
             onTransferred?.(response.data);
             onClose();

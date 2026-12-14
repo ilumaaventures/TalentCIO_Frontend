@@ -567,7 +567,8 @@ export default function SendToClientDrawer({ isOpen, onClose, position, selected
       if (onSubmitted) onSubmitted(res);
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to send candidates to client');
+      console.error('[sendToClient]', err?.response?.status, err?.response?.data || err?.message);
+      toast.error(err.response?.data?.message || err.message || 'Failed to send candidates to client');
     } finally {
       setSending(false);
     }

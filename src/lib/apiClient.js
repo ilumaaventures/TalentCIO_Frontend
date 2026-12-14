@@ -174,7 +174,8 @@ api.interceptors.request.use(
         return config;
       }
 
-      const sharedRecord = createSharedRequestRecord();
+      const dedupeTimeoutMs = Math.max(Number(config.timeout) || API_TIMEOUT_MS, 45000) + 5000;
+      const sharedRecord = createSharedRequestRecord(dedupeTimeoutMs);
       pendingRequests.set(requestKey, sharedRecord);
       config.__requestKey = requestKey;
     }
