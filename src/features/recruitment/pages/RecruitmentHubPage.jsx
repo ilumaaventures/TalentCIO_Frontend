@@ -73,7 +73,7 @@ export default function RecruitmentHubPage() {
     setLoading(true);
     try {
       const [posSettled, currSettled] = await Promise.allSettled([
-        recruitmentApi.listPositions({ search: posSearch }),
+        recruitmentApi.listPositions(),
         recruitmentApi.getCurrentRequisitions()
       ]);
 
@@ -188,7 +188,7 @@ export default function RecruitmentHubPage() {
     } else {
       if (currentRequisitions.length === 0 && positions.length === 0) {
         Promise.allSettled([
-          recruitmentApi.listPositions({ search: posSearch }),
+          recruitmentApi.listPositions(),
           recruitmentApi.getCurrentRequisitions()
         ]).then(([posSettled, currSettled]) => {
           if (posSettled.status === 'fulfilled') setPositions(posSettled.value.positions || []);
@@ -265,38 +265,17 @@ export default function RecruitmentHubPage() {
   const allRequisitions = [...currentRequisitions, ...standaloneAtsPositions];
 
   const clientOptions = [...new Set(
-    allRequisitions
-      .map((item) => String(item.clientName || '').trim())
-      .filter(Boolean)
+    allRequisitions.map((item) => String(item.clientName || '').trim()).filter(Boolean)
   )].sort((a, b) => a.localeCompare(b));
 
   const unifiedRequisitions = allRequisitions
     .filter((item) => {
-      if (clientFilter !== 'All' && String(item.clientName || '').trim() !== clientFilter) {
-        return false;
-      }
+      if (clientFilter !== 'All' && String(item.clientName || '').trim() !== clientFilter) return false;
       if (!posSearch.trim()) return true;
       const q = posSearch.toLowerCase();
-      return `${item.requestId} ${item.title} ${item.clientName} ${item.location} ${(item.recruitersWorking || []).map((r) => r.name).join(' ')}`.toLowerCase().includes(q);
+      return `${item.requestId} ${item.title} ${item.clientName} ${item.location}`.toLowerCase().includes(q);
     })
     .sort((a, b) => new Date(b.lastActivityAt) - new Date(a.lastActivityAt));
-
-  const formatReqExperience = (item) => {
-    const min = item?.experienceMin;
-    const max = item?.experienceMax;
-    const hasMin = min !== undefined && min !== null && min !== '';
-    const hasMax = max !== undefined && max !== null && max !== '';
-    if ((!hasMin && !hasMax) || ((Number(min) || 0) === 0 && (Number(max) || 0) === 0)) {
-      return '-';
-    }
-    if (hasMin && hasMax) {
-      return `${min}–${max} Yrs`;
-    }
-    if (hasMin) {
-      return `${min}+ Yrs`;
-    }
-    return `0–${max} Yrs`;
-  };
 
   const tabs = [
     { id: 'positions', label: `Active Requisitions (${unifiedRequisitions.length})`, icon: Briefcase },
@@ -307,7 +286,7 @@ export default function RecruitmentHubPage() {
   ];
 
   return (
-    <div className="p-3.5 sm:p-4 max-w-7xl mx-auto space-y-3">
+    <div className="w-full px-2 sm:px-3 py-2.5 space-y-3">
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2">
         {tabs.map((t) => {
@@ -351,15 +330,11 @@ export default function RecruitmentHubPage() {
               </button>
             </div>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-3.5 py-2.5 border-b border-slate-200 bg-gradient-to-r from-indigo-50/70 via-white to-blue-50/50 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Clock size={13} className="text-indigo-600" />
-                    Active Requisitions — Recent Candidate Submissions ({unifiedRequisitions.length})
-                  </h2>
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-4 py-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-900 whitespace-nowrap">
+                  Open Positions <span className="font-normal text-slate-400">({unifiedRequisitions.length})</span>
                 </div>
-
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={clientFilter}
@@ -372,116 +347,53 @@ export default function RecruitmentHubPage() {
                       <option key={clientName} value={clientName}>{clientName}</option>
                     ))}
                   </select>
-
                   <div className="relative">
                     <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
                       value={posSearch}
                       onChange={(e) => setPosSearch(e.target.value)}
-                      placeholder="Filter requisitions, client, recruiter..."
-                      className="pl-8 pr-2.5 py-1 rounded-xl border border-slate-200 text-[11px] bg-white w-56"
+                      placeholder="Search requisitions or client..."
+                      className="pl-8 pr-2.5 py-1 rounded-xl border border-slate-200 text-[11px] bg-white w-52"
                     />
                   </div>
                 </div>
               </div>
-
-              <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">Position Title</th>
-                      <th className="px-3 py-2 font-semibold">Client</th>
-                      <th className="px-3 py-2 font-semibold">Location</th>
-                      <th className="px-3 py-2 font-semibold">Experience</th>
-                      <th className="px-3 py-2 font-semibold">Recruiters Working</th>
-                      <th className="px-3 py-2 font-semibold text-center">Candidates</th>
-                      <th className="px-3 py-2 font-semibold">Last Activity</th>
-                      <th className="px-3 py-2 font-semibold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {unifiedRequisitions.map((reqItem) => {
-                      const isActiveSelected = Boolean(reqItem.atsPositionId && selectedWorkspacePosId === reqItem.atsPositionId);
-                      const isBusy = importingHrId === reqItem.hiringRequestId;
-                      return (
-                        <tr
-                          key={reqItem.hiringRequestId}
-                          onClick={() => {
-                            if (isBusy) return;
-                            if (reqItem.isStandaloneAts) {
-                              setSelectedWorkspacePosId(reqItem.atsPositionId);
-                              scrollToCandidateSection();
-                            } else {
-                              handleSelectRequisitionInline(reqItem);
-                            }
-                          }}
-                          className={`cursor-pointer transition ${
-                            isActiveSelected
-                              ? 'bg-indigo-50/80 hover:bg-indigo-50'
-                              : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <td className="px-3 py-2 font-semibold text-slate-900 max-w-[240px] truncate">
-                            {reqItem.title}
-                          </td>
-                          <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
-                            {reqItem.clientName}
-                          </td>
-                          <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
-                            {reqItem.location || '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700 font-medium whitespace-nowrap">
-                            {formatReqExperience(reqItem)}
-                          </td>
-                          <td className="px-3 py-2">
-                            <div className="flex flex-wrap items-center gap-1 max-w-[260px]">
-                              {reqItem.recruitersWorking?.length ? (
-                                reqItem.recruitersWorking.slice(0, 2).map((rec) => (
-                                  <span key={rec._id} className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium">
-                                    {rec.name}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="text-[10px] text-slate-400">Owner: {reqItem.ownerName}</span>
-                              )}
-                              {reqItem.recruitersWorking?.length > 2 && (
-                                <span className="text-[10px] text-indigo-600 font-semibold">
-                                  +{reqItem.recruitersWorking.length - 2}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2 text-center">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              reqItem.totalCandidates > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'
-                            }`}>
-                              {reqItem.totalCandidates}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-slate-500 whitespace-nowrap">
-                            {new Date(reqItem.lastActivityAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10px] font-semibold ${
-                              isActiveSelected
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-indigo-50 text-indigo-700'
-                            }`}>
-                              {isBusy ? (
-                                <><Loader2 size={11} className="animate-spin" /> Loading...</>
-                              ) : isActiveSelected ? (
-                                <><Eye size={11} /> Viewing Below</>
-                              ) : (
-                                <><Eye size={11} /> Review</>
-                              )}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                {unifiedRequisitions.length === 0 ? (
+                  <div className="text-[11px] text-slate-400 py-2">No matching requisitions.</div>
+                ) : unifiedRequisitions.map((reqItem) => {
+                  const isActiveSelected = Boolean(reqItem.atsPositionId && selectedWorkspacePosId === reqItem.atsPositionId);
+                  const isBusy = importingHrId === reqItem.hiringRequestId;
+                  return (
+                    <button
+                      key={reqItem.hiringRequestId}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        if (reqItem.isStandaloneAts) {
+                          setSelectedWorkspacePosId(reqItem.atsPositionId);
+                          scrollToCandidateSection();
+                        } else {
+                          handleSelectRequisitionInline(reqItem);
+                        }
+                      }}
+                      className={`shrink-0 text-left rounded-xl border px-3.5 py-2 transition min-w-[160px] max-w-[220px] ${
+                        isActiveSelected
+                          ? 'border-indigo-500 bg-indigo-50/70'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className={`text-xs font-bold truncate ${isActiveSelected ? 'text-indigo-700' : 'text-slate-900'}`}>
+                        {reqItem.title}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                        {isBusy ? <Loader2 size={12} className="animate-spin" /> : <Users size={12} />}
+                        <span>{reqItem.totalCandidates}</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

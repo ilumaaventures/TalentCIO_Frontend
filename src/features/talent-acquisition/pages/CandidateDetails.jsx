@@ -2327,6 +2327,15 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                     </div>
                 )}
 
+                {(candidate.atsReviewDecision === 'Rejected' || candidate.decision === 'Rejected') && (candidate.atsRejectionReason || (candidate.remark && !String(candidate.remark).startsWith('Transferred'))) && (
+                    <div className="bg-rose-50 p-4 rounded-xl border border-rose-200 shadow-sm">
+                        <h3 className="text-xs font-bold text-rose-700 uppercase tracking-wider mb-1">Rejection Reason</h3>
+                        <p className="text-sm text-rose-900 whitespace-pre-wrap">
+                            {candidate.atsRejectionReason || candidate.remark}
+                        </p>
+                    </div>
+                )}
+
                 {/* Internal Remark Card (Only shown on full page) */}
                 {!isSidePanel && (
                     <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">

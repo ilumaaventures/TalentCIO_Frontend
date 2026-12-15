@@ -542,7 +542,7 @@ const Topbar = ({ toggleSidebar }) => {
                     }
                 }
             `}</style>
-            <div className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center justify-between px-4 fixed top-0 right-0 left-0 md:left-64 z-30 shadow-xs transition-all duration-300">
+            <div className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center justify-between px-4 fixed top-0 right-0 left-0 md:left-52 z-30 shadow-xs transition-all duration-300">
                 <div className="flex items-center gap-2 sm:gap-4 min-w-0">
                     <button
                         onClick={toggleSidebar}
