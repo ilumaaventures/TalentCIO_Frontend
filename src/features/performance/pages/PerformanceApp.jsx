@@ -101,7 +101,9 @@ export default function PerformanceApp() {
   const [dashboardLoading, setDashboardLoading] = useState(false);
 
   useEffect(() => {
-    fetchDashboard();
+    if (currentTab === 'overview' || !dashboardData) {
+      fetchDashboard();
+    }
   }, [currentTab]);
 
   const fetchDashboard = async () => {

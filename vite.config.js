@@ -28,6 +28,9 @@ export default defineConfig({
         // when YOU update a library, not on every app deploy.
         manualChunks: {
           'vendor-react':   ['react', 'react-dom', 'react-router-dom'],
+          'vendor-state':   ['@reduxjs/toolkit', 'react-redux', 'axios'],
+          'vendor-icons':   ['lucide-react'],
+          'vendor-date':    ['date-fns'],
           'vendor-charts':  ['recharts'],
           'vendor-motion':  ['framer-motion'],
           'vendor-socket':  ['socket.io-client'],

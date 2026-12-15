@@ -1,8 +1,5 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { motion } from 'framer-motion';
-
-const MotionButton = motion.button;
 
 const Button = ({
     children,
@@ -13,7 +10,7 @@ const Button = ({
     type = 'button',
     ...props
 }) => {
-    const baseStyles = "relative flex items-center justify-center px-4 py-3 text-sm font-semibold rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed";
+    const baseStyles = "relative flex items-center justify-center px-4 py-3 text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:hover:scale-100 disabled:active:scale-100 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed";
 
     const variants = {
         primary: "text-white bg-blue-600 hover:bg-blue-700 focus:ring-blue-500 shadow-lg shadow-blue-500/30",
@@ -45,9 +42,7 @@ const Button = ({
     const isEffectiveLoading = isLoading || internalLoading;
 
     return (
-        <MotionButton
-            whileHover={{ scale: disabled || isEffectiveLoading ? 1 : 1.01 }}
-            whileTap={{ scale: disabled || isEffectiveLoading ? 1 : 0.99 }}
+        <button
             type={type}
             disabled={disabled || isEffectiveLoading}
             className={`${baseStyles} ${variants[variant] || variants.primary} ${className}`}
@@ -60,7 +55,7 @@ const Button = ({
             <span className={`flex items-center gap-2 ${isEffectiveLoading ? 'opacity-0' : 'opacity-100'}`}>
                 {children}
             </span>
-        </MotionButton>
+        </button>
     );
 };
 
