@@ -580,7 +580,7 @@ const UserTADashboard = ({ providedUserName }) => {
                                                     type="button"
                                                     onClick={() => {
                                                         const returnTo = `/ta/user-dashboard/${encodeURIComponent(userName)}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
-                                                        navigate(`/ta/view/${req._id}?tab=applications&pulledBy=${encodeURIComponent(userName)}&returnTo=${encodeURIComponent(returnTo)}`);
+                                                        navigate(`/ta/view/${req._id}?tab=applications&uploadedBy=${encodeURIComponent(userName)}&returnTo=${encodeURIComponent(returnTo)}`);
                                                     }}
                                                     className="p-1 text-indigo-600 hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-100 rounded-md transition-colors"
                                                     title="View Requisition"

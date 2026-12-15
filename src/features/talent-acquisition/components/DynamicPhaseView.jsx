@@ -274,15 +274,15 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const [decisionFilter, setDecisionFilter] = useState('All');
     const [interviewSubStatusFilter, setInterviewSubStatusFilter] = useState('All');
     const [searchParams] = useSearchParams();
-    const urlPulledBy = searchParams.get('pulledBy') || '';
-    const [pulledByFilter, setPulledByFilter] = useState(() => urlPulledBy || 'All');
+    const urlUploadedBy = searchParams.get('uploadedBy') || '';
+    const [pulledByFilter, setPulledByFilter] = useState('All');
+    const [uploadedByFilter, setUploadedByFilter] = useState(() => urlUploadedBy || 'All');
 
     useEffect(() => {
-        if (urlPulledBy) {
-            setPulledByFilter(urlPulledBy);
+        if (urlUploadedBy) {
+            setUploadedByFilter(urlUploadedBy);
         }
-    }, [urlPulledBy]);
-    const [uploadedByFilter, setUploadedByFilter] = useState('All');
+    }, [urlUploadedBy]);
     const [uploadTypeFilter, setUploadTypeFilter] = useState('All');
     const [dateFilterField, setDateFilterField] = useState('');
     const [dateFrom, setDateFrom] = useState('');
