@@ -814,8 +814,15 @@ const canShowApplicationsTab = (user) => {
         }
     }, [reqPage, reqLimit, debouncedReqSearch, reqStatusFilter, reqTypeFilter]);
 
+    const hasSeededReqListRef = useRef(false);
+
     useEffect(() => {
         if (activeTab === 'requisitions') {
+            const isDefaultReqView = reqPage === 1 && !debouncedReqSearch.trim() && reqStatusFilter === 'All' && reqTypeFilter === 'all';
+            if (isDefaultReqView && hasSeededReqListRef.current) {
+                hasSeededReqListRef.current = false;
+                return;
+            }
             void fetchRequisitionsTab();
         }
     }, [activeTab, reqPage, reqLimit, debouncedReqSearch, reqStatusFilter, reqTypeFilter, fetchRequisitionsTab]);
@@ -855,7 +862,15 @@ const canShowApplicationsTab = (user) => {
         }
 
         if (requestsResult.status === 'fulfilled') {
-            setRequests(requestsResult.value.data?.requests || []);
+            const fetchedReqs = requestsResult.value.data?.requests || [];
+            const totalReqs = requestsResult.value.data?.totalRequests ?? fetchedReqs.length;
+            setRequests(fetchedReqs);
+            if (reqPage === 1 && !debouncedReqSearch.trim() && reqStatusFilter === 'All' && reqTypeFilter === 'all') {
+                setReqList(fetchedReqs.slice(0, reqLimit));
+                setReqTotalRequests(totalReqs);
+                setReqTotalPages(Math.ceil(totalReqs / reqLimit) || 1);
+                hasSeededReqListRef.current = true;
+            }
         } else {
             failures.push('requisitions');
         }
