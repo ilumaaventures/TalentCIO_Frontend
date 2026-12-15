@@ -59,10 +59,13 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   const [position, setPosition] = useState(null);
   const [counts, setCounts] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, onHold: 0 });
   const [candidates, setCandidates] = useState([]);
+  const [interviewRoundNames, setInterviewRoundNames] = useState([]);
   const [selectedId, setSelectedId] = useState(initialCandidateId || '');
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [selectedBulkIds, setSelectedBulkIds] = useState([]);
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [massRejectOpen, setMassRejectOpen] = useState(false);
+  const [rejectReasons, setRejectReasons] = useState({});
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
   const listScrollRef = useRef(null);
@@ -70,8 +73,9 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   // Filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [interestFilter, setInterestFilter] = useState('All');
+  const [interestFilter, setInterestFilter] = useState('Interested');
   const [sortBy, setSortBy] = useState('newest');
+  const shouldAutoSetStageRef = useRef(true);
 
   // Review actions
   const [actionLoading, setActionLoading] = useState(false);
@@ -94,8 +98,14 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
     setLoading(true);
     try {
       const res = await recruitmentApi.getReviewQueue(positionId, { sort: sortBy });
+      const rounds = res.interviewRounds || [];
       setPosition(res.position);
       setCounts(res.counts || {});
+      setInterviewRoundNames(rounds);
+      if (shouldAutoSetStageRef.current) {
+        shouldAutoSetStageRef.current = false;
+        setInterestFilter(rounds.length > 0 ? `round:${rounds[rounds.length - 1]}` : 'Interested');
+      }
       const rawList = res.candidates || [];
       const list = approvedOnly
         ? rawList.filter((c) => c.isInApprovedBucket || c.atsStatus === 'Approved' || c.atsStatus === 'Submitted to Client')
@@ -120,7 +130,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   useEffect(() => {
     setShowRightPanel(true);
     setSelectedBulkIds([]);
-    setInterestFilter('All');
+    shouldAutoSetStageRef.current = true;
   }, [positionId]);
 
   useEffect(() => {
@@ -135,6 +145,12 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
     return candidates.filter((c) => {
       if (interestFilter === 'Interested') {
         if (String(c.taStatus || '').toLowerCase() !== 'interested') return false;
+      } else if (interestFilter.startsWith('round:')) {
+        const targetRound = interestFilter.slice(6);
+        const passed = (c.taInterviewRounds || []).some(
+          (r) => r.levelName === targetRound && ['Passed', 'Shortlisted', 'Cleared'].includes(r.status)
+        );
+        if (!passed) return false;
       }
       if (statusFilter !== 'All') {
         if (['Pending', 'Approved', 'Rejected', 'On Hold', 'Info Requested'].includes(statusFilter)) {
@@ -314,11 +330,52 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
         action: 'approve'
       });
       toast.success(`Approved ${res.updatedCount || selectedBulkIds.length} candidate(s)`);
-      setSelectedBulkIds([]);
       await loadQueue(true);
       if (onCountsChanged) onCountsChanged();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Bulk approval failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleMoveToBucket = async (ids) => {
+    if (!ids?.length || !positionId) return;
+    setBulkLoading(true);
+    try {
+      const res = await recruitmentApi.bulkBucketAction(positionId, {
+        candidateIds: ids,
+        action: 'move_to_bucket'
+      });
+      toast.success(`Moved ${res.updatedCount || ids.length} candidate(s) to Approved Bucket`);
+      setSelectedBulkIds([]);
+      await loadQueue(true);
+      if (onCountsChanged) onCountsChanged();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to move to bucket');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleMassReject = async (e) => {
+    e.preventDefault();
+    if (!selectedBulkIds.length || !positionId) return;
+    setBulkLoading(true);
+    try {
+      const res = await recruitmentApi.bulkReviewAction(positionId, {
+        candidateIds: selectedBulkIds,
+        action: 'reject',
+        reasons: rejectReasons
+      });
+      toast.success(`Rejected ${res.updatedCount || selectedBulkIds.length} candidate(s)`);
+      setMassRejectOpen(false);
+      setRejectReasons({});
+      setSelectedBulkIds([]);
+      await loadQueue(true);
+      if (onCountsChanged) onCountsChanged();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Mass reject failed');
     } finally {
       setBulkLoading(false);
     }
@@ -331,9 +388,6 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold text-slate-900">{position?.title || 'Selected Requisition'}</h2>
-            {position?.positionCode && (
-              <span className="px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-mono font-bold">{position.positionCode}</span>
-            )}
             <select
               value={interestFilter}
               onChange={(e) => setInterestFilter(e.target.value)}
@@ -341,7 +395,10 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
               className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700"
             >
               <option value="All">All Candidates</option>
-              <option value="Interested">Interested Only</option>
+              <option value="Interested">Relevant Only</option>
+              {interviewRoundNames.map((rn) => (
+                <option key={rn} value={`round:${rn}`}>{rn} Shortlisted</option>
+              ))}
             </select>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500 mt-0.5">
@@ -360,7 +417,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
             <Users size={12} /> Assign Team
           </button>
           <button type="button" onClick={() => navigate(`/recruitment/positions/${positionId}/bucket`)} className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">
-            <FolderCheck size={12} /> Approved Bucket ({counts.approved || 0})
+            <FolderCheck size={12} /> Approved Bucket ({counts.inBucket ?? 0})
           </button>
         </div>
       </div>
@@ -408,6 +465,27 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                   >
                     {bulkLoading ? <Loader2 size={11} className="animate-spin" /> : <CheckCircle2 size={11} />}
                     Approve Selected ({selectedBulkIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkLoading}
+                    onClick={() => {
+                      setRejectReasons({});
+                      setMassRejectOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shadow-xs disabled:opacity-50"
+                  >
+                    <XCircle size={11} />
+                    Mass Reject ({selectedBulkIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkLoading}
+                    onClick={() => handleMoveToBucket(selectedBulkIds)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-xs disabled:opacity-50"
+                  >
+                    <FolderCheck size={11} />
+                    Move to Bucket
                   </button>
                   <button
                     type="button"
@@ -604,6 +682,11 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                           <div className="text-[11px] font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{c.candidateName}</span>
                             {renderNameStatusBadge(c)}
+                            {c.isInApprovedBucket && (
+                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200 shrink-0">
+                                In Bucket
+                              </span>
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-500">{c.totalExperience || 0} yrs exp</div>
                         </div>
@@ -634,21 +717,15 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                       </div>
                     </div>
 
-                    {(c.primarySkills || []).length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {(c.primarySkills || []).slice(0, 4).map((sk) => (
-                          <span key={sk} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-medium">{sk}</span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between mt-1.5 text-[10px]">
+                    <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px]">
                       <span className="text-slate-400 truncate">
                         By {c.submittedByName || 'Recruiter'} • {new Date(c.submittedAt).toLocaleDateString()}
                       </span>
-                      <span className={`px-1.5 py-0.5 rounded-full font-semibold border ${STATUS_BADGE_MAP[c.atsStatus] || 'bg-slate-100'}`}>
-                        {c.atsStatus}
-                      </span>
+                      {c.source && (
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold shrink-0">
+                          Source: {c.source}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -725,16 +802,76 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
               {/* Candidate Action Bar (Approve / Reject / Hold / Request Info) */}
               <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-900">{selectedCandidate.candidateName}</h3>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${STATUS_BADGE_MAP[selectedCandidate.atsStatus] || 'bg-slate-100'}`}>
-                        {selectedCandidate.atsStatus}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {selectedCandidate.email} • {selectedCandidate.phone || 'No Phone'} • Submitted by <strong>{selectedCandidate.submittedByName}</strong>
-                    </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">{selectedCandidate.candidateName}</h3>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${STATUS_BADGE_MAP[selectedCandidate.atsStatus] || 'bg-slate-100'}`}>
+                      {selectedCandidate.atsStatus}
+                    </span>
+
+                    {/* Icon-only Approve / Reject / On Hold / Request Info Buttons in the same row as name */}
+                    {!approvedOnly && (
+                      <div className="flex items-center gap-1 ml-1">
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleReviewAction('approve')}
+                          title="Approve"
+                          aria-label="Approve"
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleReviewAction('reject')}
+                          title="Reject"
+                          aria-label="Reject"
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs disabled:opacity-50"
+                        >
+                          <XCircle size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleReviewAction('hold')}
+                          title="On Hold"
+                          aria-label="On Hold"
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-50"
+                        >
+                          <PauseCircle size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleReviewAction('request_info')}
+                          title="Request Info"
+                          aria-label="Request Info"
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
+                        >
+                          <MessageSquarePlus size={14} />
+                        </button>
+                        {selectedCandidate.reviewDecision === 'Approved' && !selectedCandidate.isInApprovedBucket && (
+                          <button
+                            type="button"
+                            disabled={bulkLoading}
+                            onClick={() => handleMoveToBucket([selectedCandidate._id])}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-xs disabled:opacity-50"
+                          >
+                            <FolderCheck size={12} /> Move to Bucket
+                          </button>
+                        )}
+                        {selectedCandidate.isInApprovedBucket && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/recruitment/positions/${positionId}/bucket`)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold"
+                          >
+                            <FolderCheck size={12} /> Open Bucket
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -768,44 +905,8 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                   </div>
                 </div>
 
-                {/* Approve / Reject / Hold / Request Info Buttons (hidden in bucket final-touchup mode) */}
                 {!approvedOnly && (
                   <>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-                      <button
-                        type="button"
-                        disabled={actionLoading}
-                        onClick={() => handleReviewAction('approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-xs"
-                      >
-                        <CheckCircle2 size={12} /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionLoading}
-                        onClick={() => handleReviewAction('reject')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shadow-xs"
-                      >
-                        <XCircle size={12} /> Reject
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionLoading}
-                        onClick={() => handleReviewAction('hold')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold"
-                      >
-                        <PauseCircle size={12} /> Hold
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionLoading}
-                        onClick={() => handleReviewAction('request_info')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold"
-                      >
-                        <MessageSquarePlus size={12} /> Request Info
-                      </button>
-                    </div>
-
                     {infoPromptOpen && (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex gap-2 items-center">
                         <input
@@ -927,6 +1028,48 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
 
       <ResumeUploadModal isOpen={uploadOpen} onClose={() => setUploadOpen(false)} position={position} canOverrideDuplicate onUploaded={() => loadQueue(true)} />
       <PositionAssignmentDrawer isOpen={assignOpen} onClose={() => setAssignOpen(false)} position={position} />
+
+      {massRejectOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form onSubmit={handleMassReject} className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">Mass Reject Candidates ({selectedBulkIds.length})</h3>
+              <button type="button" onClick={() => setMassRejectOpen(false)} className="text-slate-400 hover:text-slate-600 text-xs font-semibold">
+                Close
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-2.5">
+              {selectedBulkIds.map((cid) => {
+                const cand = candidates.find((c) => c._id === cid);
+                return (
+                  <div key={cid} className="flex items-center gap-3">
+                    <span className="w-40 shrink-0 text-xs font-semibold text-slate-800 truncate" title={cand?.candidateName || cid}>
+                      {cand?.candidateName || 'Candidate'}
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={rejectReasons[cid] || ''}
+                      onChange={(e) => setRejectReasons((prev) => ({ ...prev, [cid]: e.target.value }))}
+                      placeholder="Enter rejection reason..."
+                      className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+              <button type="button" onClick={() => setMassRejectOpen(false)} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">
+                Cancel
+              </button>
+              <button type="submit" disabled={bulkLoading} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50">
+                {bulkLoading ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={12} />}
+                Reject {selectedBulkIds.length} Candidate(s)
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Eye, Mail, Paperclip, Send, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import {
@@ -54,7 +55,10 @@ const buildPreviewData = (candidate, requestMeta, customNote = '') => {
 
 const applyCandidateFilters = (candidates, filters) => (
     (Array.isArray(candidates) ? candidates : []).filter((candidate) => {
-        if (filters.status.length && !filters.status.includes(candidate.status)) return false;
+        if (filters.status.length) {
+            const matchesNotRelevant = filters.status.includes('Not Relevant') && ['Not Relevant', 'Not Interested'].includes(candidate.status);
+            if (!matchesNotRelevant && !filters.status.includes(candidate.status)) return false;
+        }
         if (filters.decision.length && !filters.decision.includes(candidate.decision || 'None')) return false;
         if (filters.phase2Decision.length && !filters.phase2Decision.includes(candidate.phase2Decision || 'None')) return false;
         if (filters.phase3Decision.length && !filters.phase3Decision.includes(candidate.phase3Decision || 'None')) return false;
@@ -82,7 +86,7 @@ const CheckboxGroup = ({ label, options, values, onToggle }) => (
                         onClick={() => onToggle(option)}
                         className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${active ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
                     >
-                        {option}
+                        {formatCandidateStatusLabel(option)}
                     </button>
                 );
             })}
@@ -404,7 +408,7 @@ const MassMailModal = ({
                             </div>
 
                             <div className="grid gap-4 lg:grid-cols-2">
-                                <CheckboxGroup label="Status" options={['Interested', 'Not Interested', 'Not Relevant', 'Not Picking', 'High expectation', 'Long Notice period', 'Location Not suitable', 'Shortlisted']} values={filters.status} onToggle={(value) => toggleFilter('status', value)} />
+                                <CheckboxGroup label="Status" options={['Interested', 'Not Relevant', 'Not Picking', 'High expectation', 'Long Notice period', 'Location Not suitable', 'Shortlisted']} values={filters.status} onToggle={(value) => toggleFilter('status', value)} />
                                 <CheckboxGroup label="Decision" options={['None', 'Shortlisted', 'Rejected', 'Did Not Turn Up', 'On Hold']} values={filters.decision} onToggle={(value) => toggleFilter('decision', value)} />
                                 <CheckboxGroup label="Phase 2" options={['None', 'Shortlisted', 'Selected', 'Rejected', 'On Hold', 'Did Not Turn Up', 'Left in between']} values={filters.phase2Decision} onToggle={(value) => toggleFilter('phase2Decision', value)} />
                                 <CheckboxGroup label="Phase 3" options={['None', 'Offer Sent', 'Offer Accepted', 'Joined', 'No Show', 'Offer Declined']} values={filters.phase3Decision} onToggle={(value) => toggleFilter('phase3Decision', value)} />
@@ -428,7 +432,7 @@ const MassMailModal = ({
                                                 />
                                                 <div className="min-w-0">
                                                     <p className="text-sm font-semibold text-slate-800">{candidate.candidateName}</p>
-                                                    <p className="text-xs text-slate-500">{candidate.email} · {candidate.status}</p>
+                                                    <p className="text-xs text-slate-500">{candidate.email} · {formatCandidateStatusLabel(candidate.status)}</p>
                                                 </div>
                                             </label>
                                         );

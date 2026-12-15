@@ -326,8 +326,8 @@ const Sidebar = ({ isOpen, onClose }) => {
   );
   const homeRoute = showDashboard ? '/' : (showEss ? '/ess' : (showAttendance ? '/attendance' : '/'));
   const sectionLabelClass = isCustomAppRoute
-    ? 'px-3 mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-white'
-    : 'px-3 mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#FFFFFF]';
+    ? 'px-2.5 mb-2 text-[9px] font-semibold uppercase tracking-[0.24em] text-white'
+    : 'px-2.5 mb-2 text-[9px] font-semibold uppercase tracking-[0.24em] text-[#FFFFFF]';
   const sidebarCardClass = isCustomAppRoute
     ? 'rounded-2xl border border-white/12 bg-white/[0.07] backdrop-blur-sm'
     : 'rounded-2xl border border-white/6 bg-white/[0.03]';
@@ -337,16 +337,16 @@ const Sidebar = ({ isOpen, onClose }) => {
     ? 'bg-gradient-to-b from-[#134a85] via-[#0f3d70] to-[#0a2f57] border-r border-blue-200/15'
     : 'bg-[#111315] border-r border-white/6';
   const sidebarLinkClass = isCustomAppRoute
-    ? 'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium text-white transition-all duration-200 hover:bg-white/10 hover:text-white'
+    ? 'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-medium text-white transition-all duration-200 hover:bg-white/10 hover:text-white'
     : 'zoho-sidebar-link';
   const sidebarLinkActiveClass = isCustomAppRoute
-    ? 'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-white bg-blue-600/30 text-blue-200 shadow-[0_10px_24px_rgba(6,22,48,0.28)] ring-1 ring-blue-500/40'
+    ? 'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold text-white bg-blue-600/30 text-blue-200 shadow-[0_10px_24px_rgba(6,22,48,0.28)] ring-1 ring-blue-500/40'
     : 'zoho-sidebar-link-active';
   const sidebarSubtleTextClass = isCustomAppRoute ? 'text-white' : 'text-[#FFFFFF]';
   const sidebarDividerClass = isCustomAppRoute ? 'border-white/10' : 'border-white/6';
   const sidebarLogoutClass = isCustomAppRoute
-    ? 'mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-white/10 hover:text-white'
-    : 'mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#FFFFFF] transition-colors hover:bg-white/5 hover:text-white';
+    ? 'mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-white/10 hover:text-white'
+    : 'mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FFFFFF] transition-colors hover:bg-white/5 hover:text-white';
   const getSidebarLinkClass = (isLinkActive) => (isLinkActive ? sidebarLinkActiveClass : sidebarLinkClass);
 
   useEffect(() => {
@@ -437,23 +437,23 @@ const Sidebar = ({ isOpen, onClose }) => {
       <aside
         className={`
             ${sidebarShellClass} text-white flex flex-col shadow-xl z-50 fixed inset-y-0 left-0
-            transition-transform duration-300 ease-in-out md:translate-x-0 w-64
+            transition-transform duration-300 ease-in-out md:translate-x-0 w-52
             ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
-        <div className={`flex items-start justify-between px-5 py-5 ${sidebarDividerClass ? `border-b ${sidebarDividerClass}` : ''}`}>
+        <div className={`flex items-start justify-between px-4 py-4 ${sidebarDividerClass ? `border-b ${sidebarDividerClass}` : ''}`}>
           <Link to={homeRoute} onClick={onClose} className="min-w-0">
-            <div className={`flex h-12 w-[200px] items-center ${sidebarLogoAlignmentClass}`}>
+            <div className={`flex h-10 w-[160px] items-center ${sidebarLogoAlignmentClass}`}>
               {sidebarLogoSrc ? (
                 <div style={{ width: `${workspaceLogoSize}px` }}>
                   <img
                     src={sidebarLogoSrc}
                     alt={sidebarLogoAlt}
-                    className="block max-h-12 w-full object-contain"
+                    className="block max-h-10 w-full object-contain"
                   />
                 </div>
               ) : (
-                <div className="h-12 w-[200px]" aria-hidden="true" />
+                <div className="h-10 w-[160px]" aria-hidden="true" />
               )}
             </div>
           </Link>
@@ -463,13 +463,13 @@ const Sidebar = ({ isOpen, onClose }) => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-6 scrollbar-hide">
+        <div className="flex-1 overflow-y-auto px-3 py-4 scrollbar-hide">
           {isCrmRoute ? (
             <>
               <div className="mb-6 px-1">
                 <Link
                   to="/"
-                  className={`inline-flex items-center gap-2 text-[12px] font-semibold transition ${sidebarSubtleTextClass} hover:text-white`}
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition ${sidebarSubtleTextClass} hover:text-white`}
                   onClick={onClose}
                 >
                   <ArrowLeft size={14} />
@@ -520,13 +520,13 @@ const Sidebar = ({ isOpen, onClose }) => {
               <div className="mb-6 px-1">
                 <Link
                   to="/"
-                  className={`inline-flex items-center gap-2 text-[12px] font-semibold transition ${sidebarSubtleTextClass} hover:text-white`}
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition ${sidebarSubtleTextClass} hover:text-white`}
                   onClick={onClose}
                 >
                   <ArrowLeft size={14} />
                   <span>Back to workspace</span>
                 </Link>
-                <h2 className="mt-3 text-lg font-semibold text-white">
+                <h2 className="mt-2.5 text-base font-semibold text-white">
                   Talent Acquisition
                 </h2>
               </div>
@@ -780,7 +780,7 @@ const Sidebar = ({ isOpen, onClose }) => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="truncate text-sm font-semibold text-white">{user?.firstName || userDisplayName}</div>
+              <div className="truncate text-xs font-semibold text-white">{user?.firstName || userDisplayName}</div>
 
               {user?.reportingManagers && user.reportingManagers.length > 0 && (
                 <div className={`mt-0.5 truncate text-[10px] uppercase tracking-[0.16em] ${sidebarSubtleTextClass}`}>

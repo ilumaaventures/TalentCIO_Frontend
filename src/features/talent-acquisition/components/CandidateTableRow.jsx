@@ -220,11 +220,42 @@ const CandidateTableRow = ({
                     {candidate.currentLocation && (
                         <span className="text-[10px] text-slate-400">{candidate.currentLocation}</span>
                     )}
-                    {candidate.isTransferred && (
-                        <span className="mt-1 inline-flex w-fit items-center rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold text-blue-700 border border-blue-200">
-                            Transferred
-                        </span>
-                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {candidate.isTransferred && (
+                            <span className="inline-flex w-fit items-center rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold text-blue-700 border border-blue-200">
+                                Transferred
+                            </span>
+                        )}
+                        {(() => {
+                            const atsLabel = candidate.atsReviewDecision && candidate.atsReviewDecision !== 'Pending'
+                                ? candidate.atsReviewDecision
+                                : (candidate.decision === 'Shortlisted' ? 'Approved' : (candidate.decision === 'Rejected' ? 'Rejected' : ''));
+                            if (!['Approved', 'Rejected', 'On Hold'].includes(atsLabel)) return null;
+                            const cls = atsLabel === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : (atsLabel === 'Rejected'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200');
+                            const rejectionReason = atsLabel === 'Rejected'
+                                ? (candidate.atsRejectionReason || (candidate.remark && !String(candidate.remark).startsWith('Transferred') ? candidate.remark : ''))
+                                : '';
+                            return (
+                                <span className="relative group inline-flex w-fit">
+                                    <span
+                                        className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[9px] font-bold border ${cls}`}
+                                    >
+                                        {atsLabel}
+                                    </span>
+                                    {rejectionReason && (
+                                        <span className="pointer-events-none hidden group-hover:block absolute left-0 top-full mt-1 z-30 w-56 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[10px] font-medium text-white shadow-lg whitespace-normal">
+                                            <span className="block text-[9px] font-bold text-rose-300 uppercase">Rejection Reason</span>
+                                            {rejectionReason}
+                                        </span>
+                                    )}
+                                </span>
+                            );
+                        })()}
+                    </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                         {candidate.submittedByTenant && (!candidate.submittedByTenant.isOwner || candidate.isDuplicateEntry) && (
                             <span

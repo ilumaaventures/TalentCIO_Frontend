@@ -9,7 +9,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import DocPreviewer from '@/components/common/DocPreviewer';
 import { ProfileReviewModal } from '@/features/talent-acquisition/components/PublicApplicationsView';
 import { canViewTACandidateDetails } from '@/config/accessPolicies';
-import { toLocalDatetimeInput, toIsoFromLocalDatetime, formatInterviewDate } from '@/features/talent-acquisition/utils/candidateHelpers';
+import { toLocalDatetimeInput, toIsoFromLocalDatetime, formatInterviewDate, formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 const hasReviewableApplicantProfile = (item) => Boolean(
     item &&
@@ -916,7 +916,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Current Status</p>
                                         <div className="flex items-center gap-2 flex-wrap mt-1">
                                             <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm font-medium border border-slate-200">
-                                                {candidate.status}
+                                                {formatCandidateStatusLabel(candidate.status)}
                                             </span>
                                             {currentPhase === 1 && candidate.decision && candidate.decision !== 'None' && (
                                                 <span className={`px-3 py-1 rounded-full text-sm font-bold border ${candidate.decision === 'Hired' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
@@ -1442,7 +1442,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                                     return (
                                                         <>
                                                             <option value="Total Sourced">Total Sourced</option>
-                                                            <option value="Interested">Interested</option>
+                                                            <option value="Interested">Relevant</option>
                                                             <option value="Shortlisted">Shortlisted</option>
                                                             <option value="Profile Shared">Profile Shared</option>
                                                         </>
@@ -1962,7 +1962,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                                                                     ) : (
                                                                                         <>
                                                                                             <option value="Total Sourced">Total Sourced</option>
-                                                                                            <option value="Interested">Interested</option>
+                                                                                            <option value="Interested">Relevant</option>
                                                                                             <option value="Shortlisted">Shortlisted</option>
                                                                                             <option value="Profile Shared">Profile Shared</option>
                                                                                         </>
@@ -2324,6 +2324,15 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                         <FileText size={36} className="mx-auto mb-2 text-slate-300" />
                         <p className="text-sm font-semibold text-slate-600">No Resume Document Attached</p>
                         <p className="text-xs text-slate-400 mt-1">This candidate profile does not have a PDF/Word resume file uploaded.</p>
+                    </div>
+                )}
+
+                {(candidate.atsReviewDecision === 'Rejected' || candidate.decision === 'Rejected') && (candidate.atsRejectionReason || (candidate.remark && !String(candidate.remark).startsWith('Transferred'))) && (
+                    <div className="bg-rose-50 p-4 rounded-xl border border-rose-200 shadow-sm">
+                        <h3 className="text-xs font-bold text-rose-700 uppercase tracking-wider mb-1">Rejection Reason</h3>
+                        <p className="text-sm text-rose-900 whitespace-pre-wrap">
+                            {candidate.atsRejectionReason || candidate.remark}
+                        </p>
                     </div>
                 )}
 

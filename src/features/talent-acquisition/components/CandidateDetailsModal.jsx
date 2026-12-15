@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, CheckCircle, XCircle, Clock, Calendar, MessageSquare, User } from 'lucide-react';
 import { format } from 'date-fns';
-import { formatInterviewDate } from '@/features/talent-acquisition/utils/candidateHelpers';
+import { formatInterviewDate, formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 const CandidateDetailsModal = ({ candidate, phase, onClose }) => {
     const getStatusBadgeColor = (status) => {
@@ -66,7 +66,7 @@ const CandidateDetailsModal = ({ candidate, phase, onClose }) => {
                                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Current Status</p>
                                             <div className="flex items-center gap-2 flex-wrap mt-1">
                                                 <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm font-medium border border-slate-200">
-                                                    {candidate.status}
+                                                    {formatCandidateStatusLabel(candidate.status)}
                                                 </span>
                                                 {candidate.decision && candidate.decision !== 'None' && (
                                                     <span className={`px-3 py-1 rounded-full text-sm font-bold border ${candidate.decision === 'Hired' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 

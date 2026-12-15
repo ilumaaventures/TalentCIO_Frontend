@@ -39,6 +39,24 @@ const normalizeCandidateImportStatus = (value, allowedStatuses = LEGACY_CANDIDAT
         return { value: '', isValid: true };
     }
 
+    if (rawStatus.toLowerCase() === 'relevant') {
+        const interestedOption = allowedStatuses.find((statusOption) => (
+            String(statusOption || '').trim().toLowerCase() === 'interested'
+        ));
+        if (interestedOption) {
+            return { value: interestedOption, isValid: true };
+        }
+    }
+
+    if (rawStatus.toLowerCase() === 'not interested') {
+        const notRelevantOption = allowedStatuses.find((statusOption) => (
+            String(statusOption || '').trim().toLowerCase() === 'not relevant'
+        ));
+        if (notRelevantOption) {
+            return { value: notRelevantOption, isValid: true };
+        }
+    }
+
     const matchedStatus = allowedStatuses.find((statusOption) => (
         String(statusOption || '').trim().toLowerCase() === rawStatus.toLowerCase()
     ));

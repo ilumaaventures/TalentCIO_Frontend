@@ -118,7 +118,7 @@
   }
 
   .zoho-sidebar-link {
-    @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium text-[#FFFFFF] transition-all duration-200 hover:bg-white/10 hover:text-white;
+    @apply flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-medium text-[#FFFFFF] transition-all duration-200 hover:bg-white/10 hover:text-white;
     color: #FFFFFF;
   }
 
@@ -128,15 +128,15 @@
   }
 
   .zoho-sidebar-link-active {
-    @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-white;
+    @apply flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold text-white;
     background: linear-gradient(135deg, #2457e6 0%, #2f60dc 100%);
     box-shadow: 0 10px 24px rgba(36, 87, 230, 0.24);
   }
 
   .zoho-sidebar-link svg,
   .zoho-sidebar-link-active svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
   }
 }

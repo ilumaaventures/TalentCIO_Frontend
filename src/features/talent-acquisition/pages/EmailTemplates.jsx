@@ -31,7 +31,7 @@ const SAMPLE_DATA = {
     recruiterName: 'Talent Acquisition Team',
     companyName: 'TalentCIO',
     requestId: 'HRR-2026-001',
-    currentStatus: 'Interested',
+    currentStatus: 'Relevant',
     interviewDate: '10 May 2026, 04:00 PM',
     interviewLink: 'https://meet.example.com/interview',
     customNote: 'Please join 10 minutes early.',

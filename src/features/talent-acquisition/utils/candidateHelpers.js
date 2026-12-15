@@ -22,6 +22,14 @@ export const getCandidateUploadedByName = (candidate) => (
     `${candidate?.uploadedBy?.firstName || ''} ${candidate?.uploadedBy?.lastName || ''}`.trim()
 );
 
+export const formatCandidateStatusLabel = (status) => {
+    if (typeof status !== 'string') return status;
+    const trimmed = status.trim().toLowerCase();
+    if (trimmed === 'interested') return 'Relevant';
+    if (trimmed === 'not interested') return 'Not Relevant';
+    return status;
+};
+
 export const hasCandidateCtcDetails = (candidate) => (
     (candidate?.currentCTC !== undefined && candidate?.currentCTC !== null && candidate?.currentCTC !== '')
     || (candidate?.expectedCTC !== undefined && candidate?.expectedCTC !== null && candidate?.expectedCTC !== '')

@@ -138,7 +138,10 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [filterExperience, setFilterExperience] = useState(() => savedFilters?.filterExperience ?? '');
     const [filterInterviewStatus, setFilterInterviewStatus] = useState(() => savedFilters?.filterInterviewStatus ?? 'All');
     const [filterRating, setFilterRating] = useState(() => savedFilters?.filterRating ?? 'All');
-    const [filterPulledBy, setFilterPulledBy] = useState(() => savedFilters?.filterPulledBy ?? []);
+    const [filterPulledBy, setFilterPulledBy] = useState(() => {
+        const urlPulledBy = new URLSearchParams(window.location.search).get('pulledBy');
+        return urlPulledBy ? [urlPulledBy] : (savedFilters?.filterPulledBy ?? []);
+    });
     const [filterUploadedBy, setFilterUploadedBy] = useState(() => savedFilters?.filterUploadedBy ?? []);
     const [filterUploadType, setFilterUploadType] = useState(() => savedFilters?.filterUploadType ?? 'All');
     const [createdDatePreset, setCreatedDatePreset] = useState(() => savedFilters?.createdDatePreset ?? '');
@@ -168,9 +171,17 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const debouncedCandidateNameSearch = useDebouncedValue(candidateNameSearch, 200);
 
     const [searchParams, setSearchParams] = useSearchParams();
+    const urlPulledBy = searchParams.get('pulledBy') || '';
     const selectedCandidateId = searchParams.get('candidateId');
     const initialPhaseParam = searchParams.get('phase') || searchParams.get('activePhase');
     const initialPhase = initialPhaseParam ? parseInt(initialPhaseParam, 10) : (savedFilters?.activePhase || 1);
+
+    useEffect(() => {
+        if (urlPulledBy) {
+            setFilterPulledBy([urlPulledBy]);
+            setPage(1);
+        }
+    }, [urlPulledBy]);
 
     // Menu State
     const [activeMenu, setActiveMenu] = useState(null);
@@ -685,7 +696,9 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 ? true
                 : ['Other', 'None', 'OTH'].includes(filterStatus)
                     ? !mainStatuses.includes(candidate.status)
-                    : candidate.status === filterStatus;
+                    : filterStatus === 'Not Relevant'
+                        ? ['Not Relevant', 'Not Interested'].includes(candidate.status)
+                        : candidate.status === filterStatus;
             const matchDecision = filterDecision === 'All' || (candidate.decision || 'None') === filterDecision;
             const matchProfileShared = !filterProfileShared || isProfileSharedCandidate(candidate);
 
