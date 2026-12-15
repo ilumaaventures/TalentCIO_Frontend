@@ -685,7 +685,9 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 ? true
                 : ['Other', 'None', 'OTH'].includes(filterStatus)
                     ? !mainStatuses.includes(candidate.status)
-                    : candidate.status === filterStatus;
+                    : filterStatus === 'Not Relevant'
+                        ? ['Not Relevant', 'Not Interested'].includes(candidate.status)
+                        : candidate.status === filterStatus;
             const matchDecision = filterDecision === 'All' || (candidate.decision || 'None') === filterDecision;
             const matchProfileShared = !filterProfileShared || isProfileSharedCandidate(candidate);
 

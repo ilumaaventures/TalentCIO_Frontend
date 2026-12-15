@@ -127,8 +127,7 @@ const CandidateFilters = ({
                             className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="All">All</option>
-                            <option value="Interested">Interested</option>
-                            <option value="Not Interested">Not Interested</option>
+                            <option value="Interested">Relevant</option>
                             <option value="Not Relevant">Not Relevant</option>
                             <option value="Not Picking">Not Picking</option>
                             <option value="High expectation">High expectation</option>

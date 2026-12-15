@@ -129,7 +129,13 @@ const OpeningSection = ({ opening, openingNum, onTransfer, users }) => {
     // Filter Logic
     const filteredCandidates = candidates.filter(candidate => {
         if (filterPreference !== 'All' && candidate.profilePreference !== filterPreference) return false;
-        if (activePhase === 1 && filterStatus !== 'All' && candidate.status !== filterStatus) return false;
+        if (activePhase === 1 && filterStatus !== 'All') {
+            if (filterStatus === 'Not Relevant') {
+                if (!['Not Relevant', 'Not Interested'].includes(candidate.status)) return false;
+            } else if (candidate.status !== filterStatus) {
+                return false;
+            }
+        }
 
         // Phase-specific Filtering
         if (activePhase === 1) {
@@ -456,7 +462,7 @@ const OpeningSection = ({ opening, openingNum, onTransfer, users }) => {
                         {activePhase === 1 ? (
                             <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
                                 <MetricCard label="Total Sourced" val={metrics.totalSourced} icon={<Users />} color="purple" onClick={() => { setFilterStatus('All'); setFilterDecision('All'); }} />
-                                <MetricCard label="Interested" badge="R0" val={metrics.interested} icon={<CheckCircle />} color="green" onClick={() => { setFilterStatus('Interested'); setFilterDecision('All'); }} />
+                                <MetricCard label="Relevant" badge="R0" val={metrics.interested} icon={<CheckCircle />} color="green" onClick={() => { setFilterStatus('Interested'); setFilterDecision('All'); }} />
                                 <MetricCard label="In Interviews" val={metrics.inInterviews} icon={<UserCheck />} color="amber" onClick={() => { setFilterStatus('All'); setFilterDecision('None'); setFilterInterviewStatus('In_Process'); }} />
                                 <MetricCard label="On Hold" val={metrics.onHold} icon={<Clock />} color="slate" onClick={() => { setFilterStatus('All'); setFilterDecision('On Hold'); }} />
                                 <MetricCard label="Transferred" val={metrics.transferred} icon={<Briefcase />} color="blue" onClick={() => { setFilterStatus('All'); setFilterTransferred('Transferred'); }} />
@@ -489,7 +495,7 @@ const OpeningSection = ({ opening, openingNum, onTransfer, users }) => {
                                 ['All', 'All Preferences'], ['Highly Recommended', 'Highly Recommended'], ['Recommended', 'Recommended'], ['Neutral / Average', 'Neutral / Average'], ['Not Recommended', 'Not Recommended'], ['Very Poor', 'Very Poor']
                             ]} />
                             <FilterSelect label="Status" val={filterStatus} onChange={setFilterStatus} options={[
-                                ['All', 'All Statuses'], ['Interested', 'Interested'], ['Not Interested', 'Not Interested'], ['Not Relevant', 'Not Relevant'], ['Not Picking', 'Not Picking'], ['High expectation', 'High expectation'], ['Long Notice period', 'Long Notice period'], ['Location Not suitable', 'Location Not suitable']
+                                ['All', 'All Statuses'], ['Interested', 'Relevant'], ['Not Relevant', 'Not Relevant'], ['Not Picking', 'Not Picking'], ['High expectation', 'High expectation'], ['Long Notice period', 'Long Notice period'], ['Location Not suitable', 'Location Not suitable']
                             ]} />
                             <FilterSelect label="Decision" val={filterDecision} onChange={setFilterDecision} options={
                                 activePhase === 1 ? [['All', 'All Decisions'], ['Shortlisted', 'Shortlisted'], ['Profile Shared', 'Profile Shared'], ['Rejected', 'Rejected'], ['Did Not Turn Up', 'Did Not Turn Up'], ['On Hold', 'On Hold'], ['None', 'None']] :
@@ -557,7 +563,7 @@ const MetricCard = ({ label, val, icon, color, badge, onClick }) => {
             onClick={onClick}
             className={`bg-white border border-slate-200 border-b-4 ${borderClass} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-all cursor-pointer active:scale-95 rounded-xl`}
         >
-            {(badge || label === 'Interested') && (
+            {(badge || label === 'Relevant') && (
                 <EditableBadge defaultText={badge || 'R0'} />
             )}
             <div className="relative z-10">

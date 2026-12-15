@@ -12,7 +12,8 @@ import {
 import {
     getRoundExportInterviewStatus,
     getPhase2InterviewStatusExportValue,
-    getInterviewStatusSummary
+    getInterviewStatusSummary,
+    formatCandidateStatusLabel
 } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 export const exportCandidatesToExcel = async ({
@@ -533,7 +534,7 @@ export const exportCandidatesToExcel = async ({
                 toEmptyCell(candidate.offerCompany),
                 candidate.offerJoiningDate ? format(new Date(candidate.offerJoiningDate), 'dd-MMM-yyyy') : null,
 
-                toEmptyCell(candidate.status),
+                toEmptyCell(formatCandidateStatusLabel(candidate.status)),
                 toEmptyCell(candidate.remark),
                 toEmptyCell(candidate.customRemark),
 

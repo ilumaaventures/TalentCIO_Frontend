@@ -98,7 +98,10 @@ const Phase1Candidates = () => {
     const filteredCandidates = useMemo(() => {
         return candidates.filter(candidate => {
             const matchPreference = filterPreference === 'All' || candidate.preference === filterPreference;
-            const matchStatus = filterStatus === 'All' || candidate.status === filterStatus;
+            const matchStatus = filterStatus === 'All'
+                || (filterStatus === 'Not Relevant'
+                    ? ['Not Relevant', 'Not Interested'].includes(candidate.status)
+                    : candidate.status === filterStatus);
             const matchExperience = !filterExperience || (candidate.totalExperience && Number(candidate.totalExperience) >= Number(filterExperience));
 
             // Interview filtering logic
@@ -446,8 +449,7 @@ const Phase1Candidates = () => {
                             className="px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="All">All Statuses</option>
-                            <option value="Interested">Interested</option>
-                            <option value="Not Interested">Not Interested</option>
+                            <option value="Interested">Relevant</option>
                             <option value="Not Relevant">Not Relevant</option>
                             <option value="Not Picking">Not Picking</option>
                             <option value="High expectation">High expectation</option>

@@ -129,7 +129,10 @@ const UserTADashboard = ({ providedUserName }) => {
             const matchesProfile = !filterProfile || candidate.hiringRequestId?.roleDetails?.title === filterProfile;
 
             // Status (which maps to candidate.status OR candidate.decision depending on context, but user specifically asked for 'Interested' filters)
-            const matchesStatus = !filterStatus || candidate.status === filterStatus;
+            const matchesStatus = !filterStatus
+                || (filterStatus === 'Not Relevant'
+                    ? ['Not Relevant', 'Not Interested'].includes(candidate.status)
+                    : candidate.status === filterStatus);
 
             // Date Range
             let matchesDate = true;
@@ -374,8 +377,7 @@ const UserTADashboard = ({ providedUserName }) => {
                                     className="w-full p-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-blue-500 bg-white"
                                 >
                                     <option value="">All Statuses</option>
-                                    <option value="Interested">Interested</option>
-                                    <option value="Not Interested">Not Interested</option>
+                                    <option value="Interested">Relevant</option>
                                     <option value="Not Relevant">Not Relevant</option>
                                     <option value="Not Picking">Not Picking</option>
                                     <option value="High expectation">High expectation</option>

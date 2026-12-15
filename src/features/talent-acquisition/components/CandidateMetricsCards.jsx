@@ -163,7 +163,8 @@ const CandidateMetricsCards = ({
                 if (node === 'Interested') {
                     return {
                         id: 'interested',
-                        label: 'Interested',
+                        nodeKey: node,
+                        label: 'Relevant',
                         badge: 'R0',
                         value: metrics.interested,
                         icon: CheckCircle,
@@ -203,17 +204,23 @@ const CandidateMetricsCards = ({
         if (filterStatus !== 'All' && filterStatus !== 'Interested') {
             let statusCount = 0;
             if (usesBackendPagination && metrics) {
-                const statusMetricKey = {
-                    'Not Picking': 'notPicking',
-                    'Not Relevant': 'notRelevant',
-                    'Not Interested': 'notInterested',
-                    'High expectation': 'highExpectation',
-                    'Long Notice period': 'longNoticePeriod',
-                    'Location Not suitable': 'locationNotSuitable'
-                }[filterStatus];
-                statusCount = metrics[statusMetricKey] || 0;
+                if (filterStatus === 'Not Relevant') {
+                    statusCount = (metrics.notRelevant || 0) + (metrics.notInterested || 0);
+                } else {
+                    const statusMetricKey = {
+                        'Not Picking': 'notPicking',
+                        'Not Relevant': 'notRelevant',
+                        'Not Interested': 'notInterested',
+                        'High expectation': 'highExpectation',
+                        'Long Notice period': 'longNoticePeriod',
+                        'Location Not suitable': 'locationNotSuitable'
+                    }[filterStatus];
+                    statusCount = metrics[statusMetricKey] || 0;
+                }
             } else {
-                statusCount = basePhase1Candidates.filter(c => c.status === filterStatus).length;
+                statusCount = filterStatus === 'Not Relevant'
+                    ? basePhase1Candidates.filter(c => ['Not Relevant', 'Not Interested'].includes(c.status)).length
+                    : basePhase1Candidates.filter(c => c.status === filterStatus).length;
             }
             dynamicCards.push({
                 label: filterStatus,
@@ -303,7 +310,7 @@ const CandidateMetricsCards = ({
             });
         }
 
-        const cardByNode = new Map(funnelCards.map((c) => [c.label, c]));
+        const cardByNode = new Map(funnelCards.map((c) => [c.nodeKey || c.label, c]));
 
         return (
             <div className="w-full overflow-x-auto scrollbar-hide">
@@ -320,7 +327,7 @@ const CandidateMetricsCards = ({
                                     onClick={card.onClick}
                                     className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px] ${card.isActive ? 'bg-slate-50' : ''}`}
                                 >
-                                    {(card.badge || card.id === 'interested' || card.label === 'Interested') && (
+                                    {(card.badge || card.id === 'interested' || card.label === 'Relevant') && (
                                         <EditableBadge defaultText={card.badge || 'R0'} />
                                     )}
                                     <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
@@ -367,7 +374,7 @@ const CandidateMetricsCards = ({
                                 onClick={card.onClick}
                                 className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px]`}
                             >
-                                {(card.badge || card.id === 'interested' || card.label === 'Interested') && (
+                                {(card.badge || card.id === 'interested' || card.label === 'Relevant') && (
                                     <EditableBadge defaultText={card.badge || 'R0'} />
                                 )}
                                 <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>

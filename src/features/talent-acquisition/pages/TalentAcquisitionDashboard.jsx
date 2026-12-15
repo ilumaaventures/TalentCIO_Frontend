@@ -1958,7 +1958,7 @@ const canShowApplicationsTab = (user) => {
                                             <th className="px-3.5 py-2.5">Client Name</th>
                                             <th className="px-3.5 py-2.5">Department Name</th>
                                             <th className="px-3.5 py-2.5 text-center">Total Sourced Candidates</th>
-                                            <th className="px-3.5 py-2.5 text-center">Interested Candidates</th>
+                                            <th className="px-3.5 py-2.5 text-center">Relevant Candidates</th>
                                             <th className="px-3.5 py-2.5 text-center">Interview Scheduled Candidates</th>
                                             <th className="px-3.5 py-2.5">Requisition Opens Date</th>
                                             <th className="px-4 py-2.5 text-right">Action</th>
@@ -2131,7 +2131,7 @@ const canShowApplicationsTab = (user) => {
                                                     <th className="px-3.5 py-2.5">Client Name</th>
                                                     <th className="px-3.5 py-2.5">Department Name</th>
                                                     <th className="px-3.5 py-2.5 text-center">Total Sourced Candidates</th>
-                                                    <th className="px-3.5 py-2.5 text-center">Interested Candidates</th>
+                                                    <th className="px-3.5 py-2.5 text-center">Relevant Candidates</th>
                                                     <th className="px-3.5 py-2.5 text-center">Interview Scheduled Candidates</th>
                                                     <th className="px-3.5 py-2.5">Requisition Opens Date</th>
                                                     <th className="px-4 py-2.5 text-right">Action</th>

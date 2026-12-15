@@ -18,6 +18,7 @@ import MassInterviewScheduleModal from '@/features/talent-acquisition/components
 import { canViewTACandidateDetails } from '@/config/accessPolicies';
 import EditableBadge from '@/features/talent-acquisition/components/EditableBadge';
 import TenantSourcingBar from '@/features/talent-acquisition/components/TenantSourcingBar';
+import { formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 
 const TOTAL_CANDIDATE_CARD_KEY = 'total_candidates';
@@ -172,7 +173,7 @@ const getCardDefinitionsForPhase = (phase) => {
         },
         ...((phase.statusOptions || []).map((statusOption) => ({
             key: `status:${statusOption.value}`,
-            label: statusOption.label,
+            label: formatCandidateStatusLabel(statusOption.label),
             color: statusOption.color || '#3B82F6'
         }))),
         ...((phase.decisionOptions || []).map((decisionOption) => ({
@@ -1889,7 +1890,8 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                     )}
                     {visibleStatusSummary.map((statusOption) => (
                         (() => {
-                            const meta = getSummaryCardMeta(`status:${statusOption.value}`, statusOption.label);
+                            const displayLabel = formatCandidateStatusLabel(statusOption.label);
+                            const meta = getSummaryCardMeta(`status:${statusOption.value}`, displayLabel);
                             const Icon = meta.icon;
                             return (
                                 <div
@@ -1900,7 +1902,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                         <EditableBadge defaultText="R0" />
                                     )}
                                     <span className="block text-[44px] font-light text-slate-900 leading-none mb-3 relative z-10">{statusOption.count}</span>
-                                    <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{statusOption.label}</span>
+                                    <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{displayLabel}</span>
                                     <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${summaryColorMap[meta.color].split(' ')[1]} opacity-[0.08] size-20`} />
                                 </div>
                             );
@@ -1973,7 +1975,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                             >
                                 <option value="All">All Statuses</option>
                                 {(activePhase?.statusOptions || []).map((statusOption) => (
-                                    <option key={statusOption.value} value={statusOption.value}>{statusOption.label}</option>
+                                    <option key={statusOption.value} value={statusOption.value}>{formatCandidateStatusLabel(statusOption.label)}</option>
                                 ))}
                             </select>
                         </div>
@@ -2298,7 +2300,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                                 >
                                                     <option value="">None</option>
                                                     {(activePhase?.statusOptions || []).map((statusOption) => (
-                                                        <option key={statusOption.value} value={statusOption.value}>{statusOption.label}</option>
+                                                        <option key={statusOption.value} value={statusOption.value}>{formatCandidateStatusLabel(statusOption.label)}</option>
                                                     ))}
                                                 </select>
                                             </td>

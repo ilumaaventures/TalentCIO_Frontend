@@ -4,7 +4,7 @@ import { Calendar, Check, ChevronRight, Clock, Edit3, Eye, Loader, Mail, Search,
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import { renderTemplateBody, resolveTemplate } from '@/features/email/utils/templatePlaceholders';
-import { toIsoFromLocalDatetime, formatInterviewDate } from '@/features/talent-acquisition/utils/candidateHelpers';
+import { toIsoFromLocalDatetime, formatInterviewDate, formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 const QUICK_PLACEHOLDERS = [
     { label: 'Candidate Name', token: 'candidateName' },
@@ -588,7 +588,7 @@ const MassInterviewScheduleModal = ({
                                                     />
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-sm font-semibold text-slate-800">{candidate.candidateName}</p>
-                                                        <p className="text-xs text-slate-500">{candidate.email} · {candidate.status || 'N/A'}</p>
+                                                        <p className="text-xs text-slate-500">{candidate.email} · {formatCandidateStatusLabel(candidate.status) || 'N/A'}</p>
                                                     </div>
                                                     {candidate.mobile && (
                                                         <span className="hidden text-xs text-slate-400 sm:inline">{candidate.mobile}</span>
@@ -711,7 +711,7 @@ const MassInterviewScheduleModal = ({
                                                         return (
                                                             <>
                                                                 <option value="Total Sourced">Total Sourced</option>
-                                                                <option value="Interested">Interested</option>
+                                                                <option value="Interested">Relevant</option>
                                                                 <option value="Shortlisted">Shortlisted</option>
                                                                 <option value="Profile Shared">Profile Shared</option>
                                                             </>

@@ -395,7 +395,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
               className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700"
             >
               <option value="All">All Candidates</option>
-              <option value="Interested">Interested Only</option>
+              <option value="Interested">Relevant Only</option>
               {interviewRoundNames.map((rn) => (
                 <option key={rn} value={`round:${rn}`}>{rn} Shortlisted</option>
               ))}

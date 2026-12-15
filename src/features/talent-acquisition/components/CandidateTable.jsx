@@ -269,9 +269,8 @@ const CandidateTable = ({
                     <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-slate-700 self-center">
                         <span className="text-slate-400 font-bold">Status:</span>
                         <div className="flex items-center gap-2 font-extrabold text-xs">
-                            <span onClick={() => setFilterStatus?.('Interested')} className="text-emerald-600 cursor-pointer hover:underline" title="Interested">INT:{candidateStatusStats.interested}</span>
-                            <span onClick={() => setFilterStatus?.('Not Interested')} className="text-rose-600 cursor-pointer hover:underline" title="Not Interested">NI:{candidateStatusStats.notInterested}</span>
-                            <span onClick={() => setFilterStatus?.('Not Relevant')} className="text-slate-600 cursor-pointer hover:underline" title="Not Relevant">NR:{candidateStatusStats.notRelevant}</span>
+                            <span onClick={() => setFilterStatus?.('Interested')} className="text-emerald-600 cursor-pointer hover:underline" title="Relevant">REL:{candidateStatusStats.interested}</span>
+                            <span onClick={() => setFilterStatus?.('Not Relevant')} className="text-slate-600 cursor-pointer hover:underline" title="Not Relevant">NR:{(candidateStatusStats.notRelevant || 0) + (candidateStatusStats.notInterested || 0)}</span>
                             <span onClick={() => setFilterStatus?.('Not Picking')} className="text-orange-600 cursor-pointer hover:underline" title="Not Picking">NP:{candidateStatusStats.notPicking}</span>
                             <span onClick={() => setFilterStatus?.('High expectation')} className="text-purple-600 cursor-pointer hover:underline" title="High expectation">HE:{candidateStatusStats.highExpectation}</span>
                             <span onClick={() => setFilterStatus?.('Long Notice period')} className="text-sky-600 cursor-pointer hover:underline" title="Long Notice period">LNP:{candidateStatusStats.longNoticePeriod}</span>

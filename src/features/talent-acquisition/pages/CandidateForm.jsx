@@ -5,7 +5,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import DocPreviewer from '@/components/common/DocPreviewer';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
-import { normalizeCandidateName } from '../utils/candidateHelpers';
+import { normalizeCandidateName, formatCandidateStatusLabel } from '../utils/candidateHelpers';
 
 const sortRequestPhases = (request) => (
     [...(request?.phases || [])].sort((left, right) => (left.order || 0) - (right.order || 0))
@@ -290,8 +290,8 @@ const CandidateForm = () => {
                     noticePeriod: candidate.noticePeriod || '',
                     lastWorkingDay: candidate.lastWorkingDay ? new Date(candidate.lastWorkingDay).toISOString().split('T')[0] : '',
                     status: reqData?.useDynamicPhases
-                        ? (candidate.currentPhaseStatus || '')
-                        : (candidate.status || ''),
+                        ? (candidate.currentPhaseStatus === 'Not Interested' ? 'Not Relevant' : (candidate.currentPhaseStatus || ''))
+                        : (candidate.status === 'Not Interested' ? 'Not Relevant' : (candidate.status || '')),
                     remark: candidate.remark || '',
                     mustHaveSkills: mergedMustHaveSkills,
                     niceToHaveSkills: mergedNiceToHaveSkills
@@ -1033,7 +1033,7 @@ const CandidateForm = () => {
                                                         <option value="">{dynamicStatusOptions.length > 0 ? 'None' : 'No phase statuses configured'}</option>
                                                         {dynamicStatusOptions.map((option) => (
                                                             <option key={option.value} value={option.value}>
-                                                                {option.label || option.value}
+                                                                {formatCandidateStatusLabel(option.label || option.value)}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -1046,8 +1046,7 @@ const CandidateForm = () => {
                                             ) : (
                                                 <select name="status" value={formData.status} onChange={handleChange} className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold text-blue-700 bg-blue-50" disabled={isViewMode}>
                                                     <option value="">None</option>
-                                                    <option value="Interested">Interested</option>
-                                                    <option value="Not Interested">Not Interested</option>
+                                                    <option value="Interested">Relevant</option>
                                                     <option value="Not Relevant">Not Relevant</option>
                                                     <option value="Not Picking">Not Picking</option>
                                                     <option value="High expectation">High expectation</option>
