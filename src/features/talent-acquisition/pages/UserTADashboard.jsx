@@ -548,6 +548,7 @@ const UserTADashboard = ({ providedUserName }) => {
                                         <th className="px-4 py-2.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider text-center">Total Sourced</th>
                                         <th className="px-4 py-2.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider text-center">Relevant Candidates</th>
                                         <th className="px-4 py-2.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider text-center">Interview Scheduled</th>
+                                        <th className="px-4 py-2.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider text-center">Profile Shared</th>
                                         <th className="px-4 py-2.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider text-center">Action</th>
                                     </tr>
                                 </thead>
@@ -573,6 +574,11 @@ const UserTADashboard = ({ providedUserName }) => {
                                             <td className="px-4 py-2.5 text-center">
                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                                     {req.inInterviewsCount}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-2.5 text-center">
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                                    {req.profileSharedCount ?? 0}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-2.5 text-center">
