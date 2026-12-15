@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { ArrowRight, ArrowRightLeft, Calendar, CheckCircle, Clock3, Download, Eye, FileText, Loader, Mail, Menu, MoreVertical, Plus, Search, SlidersHorizontal, ThumbsDown, ThumbsUp, Upload, Users, UserCheck, XCircle, BarChart3, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown, Share2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { loadExcelJS } from '@/lib/dynamicLibs';
 import { saveAs } from 'file-saver';
@@ -273,7 +273,15 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const [statusFilter, setStatusFilter] = useState('All');
     const [decisionFilter, setDecisionFilter] = useState('All');
     const [interviewSubStatusFilter, setInterviewSubStatusFilter] = useState('All');
-    const [pulledByFilter, setPulledByFilter] = useState('All');
+    const [searchParams] = useSearchParams();
+    const urlPulledBy = searchParams.get('pulledBy') || '';
+    const [pulledByFilter, setPulledByFilter] = useState(() => urlPulledBy || 'All');
+
+    useEffect(() => {
+        if (urlPulledBy) {
+            setPulledByFilter(urlPulledBy);
+        }
+    }, [urlPulledBy]);
     const [uploadedByFilter, setUploadedByFilter] = useState('All');
     const [uploadTypeFilter, setUploadTypeFilter] = useState('All');
     const [dateFilterField, setDateFilterField] = useState('');

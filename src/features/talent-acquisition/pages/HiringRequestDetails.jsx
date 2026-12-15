@@ -115,6 +115,7 @@ const HiringRequestDetails = () => {
     const [showUnpublishPrompt, setShowUnpublishPrompt] = useState(false);
     const [closeMode, setCloseMode] = useState('all');
     const [partialCloseCount, setPartialCloseCount] = useState(1);
+    const returnTo = searchParams.get('returnTo');
     const initialTab = searchParams.get('tab') || ((searchParams.get('phase') || searchParams.get('activePhase')) ? 'applications' : 'overview');
     const [activeTab, setActiveTab] = useState(initialTab);
     const [usersMap, setUsersMap] = useState({});
@@ -578,7 +579,7 @@ const HiringRequestDetails = () => {
                         {/* Left: Back button + Title */}
                         <div className="flex items-center gap-4">
                             <button
-                                onClick={() => navigate(`/ta/hiring-requests/${encodeURIComponent(request?.client || '')}`)}
+                                onClick={() => navigate(returnTo || `/ta/hiring-requests/${encodeURIComponent(request?.client || '')}`)}
                                 className="p-2 hover:bg-slate-100/80 rounded-full text-slate-500 hover:text-slate-700 transition-all duration-200 group"
                                 aria-label="Go back"
                             >
