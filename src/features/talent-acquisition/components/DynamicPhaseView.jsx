@@ -341,7 +341,6 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const dateFilterControlsRef = useRef(null);
 
     const isAdmin = user?.roles?.includes('Admin');
-    const hasAnalyticsCandidateAccess = user?.permissions?.includes('ta.analytics.assigned')
     const isSharedViewOnly = Boolean(
         (hiringRequest?.isShared || hiringRequest?.sharedWithCurrentTenant) &&
         (hiringRequest?.isViewOnly || hiringRequest?.accessLevel === 'view_only')
@@ -351,8 +350,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
         || user?.permissions?.includes('ta.edit')
         || user?.permissions?.includes('ta.candidate.manage.assigned')
         || user?.permissions?.includes('ta.candidate.manage.all')
-        || user?.permissions?.includes('ta.candidate.edit')
-        || hasAnalyticsCandidateAccess);
+        || user?.permissions?.includes('ta.candidate.edit'));
     const canDeleteCandidates = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.delete')
@@ -369,8 +367,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
     const canCreate = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('ta.candidate.manage.assigned')
         || user?.permissions?.includes('ta.candidate.manage.all')
-        || user?.permissions?.includes('ta.create')
-        || hasAnalyticsCandidateAccess);
+        || user?.permissions?.includes('ta.create'));
     const isInterviewerForAnyCandidate = useMemo(() => {
         const userId = String(user?._id || '');
         return candidates.some((c) =>

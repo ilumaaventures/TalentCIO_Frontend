@@ -206,8 +206,6 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [isSidePanelMaximized, setIsSidePanelMaximized] = useState(false);
     const isAdmin = user?.roles?.includes('Admin');
     const usesBackendPagination = !isLegacyView;
-    const hasAnalyticsCandidateAccess = user?.permissions?.includes('ta.analytics.assigned')
-        || user?.permissions?.includes('ta.analytics.global');
     const isSharedViewOnly = Boolean(
         (requestMeta?.isShared || requestMeta?.sharedWithCurrentTenant) &&
         (requestMeta?.isViewOnly || requestMeta?.accessLevel === 'view_only')
@@ -217,14 +215,12 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         || user?.permissions?.includes('ta.edit')
         || user?.permissions?.includes('ta.candidate.manage.assigned')
         || user?.permissions?.includes('ta.candidate.manage.all')
-        || user?.permissions?.includes('ta.candidate.edit')
-        || hasAnalyticsCandidateAccess);
+        || user?.permissions?.includes('ta.candidate.edit'));
     const canCreateCandidates = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.create')
         || user?.permissions?.includes('ta.candidate.manage.assigned')
-        || user?.permissions?.includes('ta.candidate.manage.all')
-        || hasAnalyticsCandidateAccess);
+        || user?.permissions?.includes('ta.candidate.manage.all'));
     const isInterviewerForAnyCandidate = useMemo(() => {
         const userId = String(user?._id || '');
         return candidates.some((c) =>

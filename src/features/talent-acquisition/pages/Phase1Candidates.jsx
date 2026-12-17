@@ -36,14 +36,11 @@ const Phase1Candidates = () => {
     const [transferPresetIds, setTransferPresetIds] = useState([]);
     const [pendingDecisionChange, setPendingDecisionChange] = useState(null);
     const isAdmin = user?.roles?.includes('Admin');
-    const hasAnalyticsCandidateAccess = user?.permissions?.includes('ta.analytics.assigned')
-        || user?.permissions?.includes('ta.analytics.global');
     const canCreateCandidates = isAdmin
         || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.create')
         || user?.permissions?.includes('ta.candidate.manage.assigned')
-        || user?.permissions?.includes('ta.candidate.manage.all')
-        || hasAnalyticsCandidateAccess;
+        || user?.permissions?.includes('ta.candidate.manage.all');
     const canDeleteCandidates = isAdmin
         || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.delete')

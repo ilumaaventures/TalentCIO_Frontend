@@ -612,13 +612,11 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
         const admin = user?.roles?.includes('Admin') || user?.roles?.some(r => r.name === 'Admin');
         const perms = user?.permissions || [];
         const superApprove = perms.includes('ta.super_approve') || perms.includes('*') || admin;
-        const analyticsCandidateAccess = perms.includes('ta.analytics.assigned') || perms.includes('ta.analytics.global');
         const manageCandidateEdits = admin
             || perms.includes('ta.edit')
             || perms.includes('ta.candidate.manage.assigned')
             || perms.includes('ta.candidate.manage.all')
-            || perms.includes('ta.candidate.edit')
-            || analyticsCandidateAccess;
+            || perms.includes('ta.candidate.edit');
         const scheduleRounds = manageCandidateEdits;
         const makeDecisions = manageCandidateEdits
             || perms.includes('ta.candidate.make_decision')
