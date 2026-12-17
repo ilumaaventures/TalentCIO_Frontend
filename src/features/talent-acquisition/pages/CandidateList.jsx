@@ -11,6 +11,7 @@ import MassMailModal from '@/features/talent-acquisition/components/MassMailModa
 import BulkTransferModal from '@/features/talent-acquisition/components/BulkTransferModal';
 import DecisionConfirmationModal from '@/components/common/DecisionConfirmationModal';
 import MassInterviewScheduleModal from '@/features/talent-acquisition/components/MassInterviewScheduleModal';
+import InterviewFeedbackModal from '@/features/talent-acquisition/components/InterviewFeedbackModal';
 import DynamicPhaseView from '@/features/talent-acquisition/components/DynamicPhaseView';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
 import { canViewTACandidateDetails } from '@/config/accessPolicies';
@@ -39,9 +40,8 @@ import CandidateMetricsCards from '@/features/talent-acquisition/components/Cand
 import CandidateFilters from '@/features/talent-acquisition/components/CandidateFilters';
 import CandidateTable from '@/features/talent-acquisition/components/CandidateTable';
 import CandidateSidePanel from '@/features/talent-acquisition/components/CandidateSidePanel';
-import TenantSourcingBar from '@/features/talent-acquisition/components/TenantSourcingBar';
 
-const CandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null }) => {
+const CandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null, embedded = false }) => {
     const [resolvedRequest, setResolvedRequest] = useState(requestMeta);
     const [requestLoading, setRequestLoading] = useState(!requestMeta);
 
@@ -101,10 +101,10 @@ const CandidateList = ({ hiringRequestId, positionName, isLegacyView = false, re
         return <DynamicPhaseView hiringRequest={resolvedRequest} />;
     }
 
-    return <LegacyCandidateList hiringRequestId={hiringRequestId} positionName={positionName} isLegacyView={isLegacyView} requestMeta={resolvedRequest || requestMeta} />;
+    return <LegacyCandidateList hiringRequestId={hiringRequestId} positionName={positionName} isLegacyView={isLegacyView} requestMeta={resolvedRequest || requestMeta} embedded={embedded} />;
 };
 
-const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null }) => {
+const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null, embedded = false }) => {
     const savedFiltersKey = `ta_candidate_filters_${hiringRequestId || 'global'}`;
 
     const savedFilters = useMemo(() => {
@@ -194,6 +194,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [showTransferModal, setShowTransferModal] = useState(false);
     const [transferPresetIds, setTransferPresetIds] = useState([]);
     const [showMassInterviewModal, setShowMassInterviewModal] = useState(false);
+    const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [pendingDecisionChange, setPendingDecisionChange] = useState(null);
     const [showToolbarMenu, setShowToolbarMenu] = useState(false);
     const [showDecisionSubmenu, setShowDecisionSubmenu] = useState(false);
@@ -274,7 +275,6 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const canViewCandidateDetails = canViewTACandidateDetails(user);
     const isProfileSharedCandidate = useCallback((candidate) => Boolean(
         candidate?.profileShared === true
-        || candidate?.decision === 'Shortlisted'
         || candidate?.decision === 'Profile Shared'
         || (candidate?.phase2Decision && candidate?.phase2Decision !== 'None')
         || (candidate?.phase2InterviewStatus && candidate?.phase2InterviewStatus !== 'None')
@@ -1260,7 +1260,9 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         setLoading(true);
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
-            next.set('tab', 'applications');
+            if (!embedded) {
+                next.set('tab', 'applications');
+            }
             next.set('phase', phase);
             return next;
         }, { replace: true });
@@ -1276,7 +1278,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             filterDynamicStage: 'All',
             pageOverride: 1
         });
-    }, [activePhase, fetchCandidates, setSearchParams]);
+    }, [activePhase, embedded, fetchCandidates, setSearchParams]);
 
     const handleAddNew = useCallback(() => {
         navigate(`/ta/hiring-request/${hiringRequestId}/add-candidate`);
@@ -1331,6 +1333,17 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         } catch (error) {
             console.error('Error preparing mass interview candidates:', error);
             toast.error('Failed to load candidates for scheduling');
+        }
+    }, [fetchAllMatchingCandidates]);
+
+    const openFeedbackModal = useCallback(async () => {
+        try {
+            const matchingCandidates = await fetchAllMatchingCandidates();
+            setActionCandidates(matchingCandidates);
+            setShowFeedbackModal(true);
+        } catch (error) {
+            console.error('Error preparing feedback candidates:', error);
+            toast.error('Failed to load candidates for feedback');
         }
     }, [fetchAllMatchingCandidates]);
 
@@ -1552,7 +1565,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     }
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
             <CandidateHeaderToolbar
                 activePhase={activePhase}
                 handlePhaseChange={handlePhaseChange}
@@ -1610,9 +1623,6 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 canDeleteCandidates={canDeleteCandidates}
                 handleBulkDelete={handleBulkDelete}
                 deletingBulk={deletingBulk}
-            />
-
-            <TenantSourcingBar
                 isOwner={Boolean(requestMeta?.isOwner !== false && !requestMeta?.isShared)}
                 tenantSummary={tenantSummary}
                 duplicateSummary={duplicateSummary}
@@ -1626,14 +1636,10 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                     setFilterDuplicatesOnly((prev) => !prev);
                     setPage(1);
                 }}
-                selectedCandidateIds={selectedCandidateIds}
-                canDeleteCandidates={canDeleteCandidates}
-                onBulkDelete={handleBulkDelete}
-                deletingBulk={deletingBulk}
             />
 
-            <div className={`flex flex-col lg:flex-row gap-6 items-start transition-all duration-300 ${selectedCandidateId ? 'relative' : ''}`}>
-                <div className={`flex-1 min-w-0 transition-all duration-300 space-y-6 ${selectedCandidateId ? 'w-full lg:w-[30%]' : 'w-full'}`}>
+            <div className={`flex flex-col lg:flex-row gap-3 items-start transition-all duration-300 ${selectedCandidateId ? 'relative' : ''}`}>
+                <div className={`flex-1 min-w-0 transition-all duration-300 space-y-2.5 ${selectedCandidateId ? 'w-full lg:w-[30%]' : 'w-full'}`}>
                     <CandidateMetricsCards
                         activePhase={activePhase}
                         roundSummary={roundSummary}
@@ -1717,6 +1723,12 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                     />
 
                     <CandidateTable
+                        hiringRequestId={hiringRequestId}
+                        navigate={navigate}
+                        openMassInterviewModal={openMassInterviewModal}
+                        openFeedbackModal={openFeedbackModal}
+                        openMassMailModal={openMassMailModal}
+                        canMassMail={canMassMail}
                         candidates={candidates}
                         structuralPhase1Candidates={structuralPhase1Candidates}
                         cardMetrics={cardMetrics}
@@ -1862,6 +1874,24 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                         setSelectedCandidateIds([]);
                         setActionCandidates([]);
                         fetchCandidates();
+                    }}
+                />
+            )}
+
+            {showFeedbackModal && (
+                <InterviewFeedbackModal
+                    isOpen={showFeedbackModal}
+                    onClose={() => {
+                        setShowFeedbackModal(false);
+                        setActionCandidates([]);
+                    }}
+                    candidates={actionCandidates}
+                    initialSelectedIds={selectedCandidateIds}
+                    activePhase={activePhase}
+                    onSubmitted={() => {
+                        setSelectedCandidateIds([]);
+                        setActionCandidates([]);
+                        fetchCandidates(true);
                     }}
                 />
             )}

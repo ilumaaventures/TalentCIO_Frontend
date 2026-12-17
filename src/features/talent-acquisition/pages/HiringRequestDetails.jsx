@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '@/lib/apiClient';
 import { ArrowLeft, CheckCircle, XCircle, Clock, User, Building, MapPin, DollarSign, Send, ThumbsUp, ThumbsDown, Briefcase, Edit, Loader, FileText, Paperclip, Globe, Shield, ExternalLink, Settings, Share2 } from 'lucide-react';
@@ -182,6 +182,16 @@ const HiringRequestDetails = () => {
     }, [searchParams]);
 
     useEffect(() => {
+        const onTopbarTabChange = (e) => {
+            if (e?.detail) {
+                handleTabChange(e.detail);
+            }
+        };
+        window.addEventListener('ta:hiring-request-tab-change', onTopbarTabChange);
+        return () => window.removeEventListener('ta:hiring-request-tab-change', onTopbarTabChange);
+    }, [handleTabChange]);
+
+    useEffect(() => {
         const loadUsers = async () => {
             try {
                 const res = await api.get('/admin/users?minimal=true');
@@ -302,6 +312,59 @@ const HiringRequestDetails = () => {
         previousReq?.isResourceGatewayPublic ||
         reopenedReq?.isResourceGatewayPublic
     );
+
+    const availableTabs = useMemo(() => {
+        if (!request) return ['overview'];
+        const tabs = ['overview'];
+        if (isSharedRequisition) {
+            if (shareType === 'phase1' || shareType === 'phase2') {
+                tabs.push('applications');
+            } else if (shareType === 'public_applications') {
+                tabs.push('public applications');
+            } else {
+                tabs.push('applications');
+                tabs.push('public applications');
+            }
+        } else {
+            if (request?.status === 'Approved' || request?.status === 'Closed' || activeTab === 'applications') {
+                tabs.push('applications');
+            }
+            if (activeTab === 'public applications' || ((request?.status === 'Approved' || request?.status === 'Closed') && (request?.wasEverPublished || request?.isPublic || request?.isResourceGatewayPublic || (request?.publicApplicationsCount > 0) || isJobBoardLive || isResourceGatewayLive))) {
+                tabs.push('public applications');
+            }
+            if (request?.previousRequestId) {
+                tabs.push('legacy applications');
+            }
+        }
+        return tabs;
+    }, [request, isSharedRequisition, shareType, activeTab, isJobBoardLive, isResourceGatewayLive]);
+
+    const backPath = returnTo || `/ta/hiring-requests/${encodeURIComponent(request?.client || '')}`;
+
+    useEffect(() => {
+        if (!request) {
+            window.dispatchEvent(new CustomEvent('ta:hiring-request-topbar', { detail: null }));
+            return;
+        }
+        window.dispatchEvent(new CustomEvent('ta:hiring-request-topbar', {
+            detail: {
+                id,
+                title: request?.roleDetails?.title || request?.roleDetails?.jobTitle || 'Requisition Details',
+                department: request?.roleDetails?.department || '-',
+                requestCode: request?.requestId ? `#${request.requestId.slice(-6).toUpperCase()}` : '',
+                isShared: isSharedRequisition,
+                backPath,
+                activeTab,
+                availableTabs
+            }
+        }));
+    }, [id, request, isSharedRequisition, backPath, activeTab, availableTabs]);
+
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(new CustomEvent('ta:hiring-request-topbar', { detail: null }));
+        };
+    }, []);
 
     const canApprove = isOwner && (request && isDynamic
         ? (
@@ -572,84 +635,52 @@ const HiringRequestDetails = () => {
 
     return (
         <div className="min-h-screen bg-slate-50 pb-12">
-            {/* Sticky Navbar - Glassmorphism effect */}
-            <div className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-20 shadow-sm transition-all duration-300">
-                <div className="w-full mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-between h-16">
-                        {/* Left: Back button + Title */}
-                        <div className="flex items-center gap-4">
-                            <button
-                                onClick={() => navigate(returnTo || `/ta/hiring-requests/${encodeURIComponent(request?.client || '')}`)}
-                                className="p-2 hover:bg-slate-100/80 rounded-full text-slate-500 hover:text-slate-700 transition-all duration-200 group"
-                                aria-label="Go back"
-                            >
-                                <ArrowLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
-                            </button>
-                            <div className="flex flex-col">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <h1 className="text-lg font-bold text-slate-900 leading-tight">{request?.roleDetails?.title || request?.roleDetails?.jobTitle || 'Requisition Details'}</h1>
-                                    {isSharedRequisition && (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                            <Share2 size={11} /> Shared
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                                    <span className="flex items-center gap-1"><Building size={10} /> {request?.roleDetails?.department || '-'}</span>
-                                    <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                                    <span>#{request?.requestId ? request.requestId.slice(-6).toUpperCase() : ''}</span>
-                                </div>
-                            </div>
+            {/* Mobile-only Sticky Header (Desktop header & tabs live in Topbar) */}
+            <div className="md:hidden bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-20 shadow-xs px-4 py-2.5 space-y-2.5">
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={() => navigate(backPath)}
+                        className="p-1.5 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-700 transition-colors"
+                        aria-label="Go back"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-sm font-bold text-slate-900 truncate">
+                                {request?.roleDetails?.title || request?.roleDetails?.jobTitle || 'Requisition Details'}
+                            </h1>
+                            {isSharedRequisition && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                                    <Share2 size={10} /> Shared
+                                </span>
+                            )}
                         </div>
-
-                        {/* Center: Tabs with Pill Design */}
-                        <div className="hidden md:flex bg-slate-100/50 p-1 rounded-xl">
-                            {(() => {
-                                let availableTabs = ['overview'];
-                                if (isSharedRequisition) {
-                                    if (shareType === 'phase1' || shareType === 'phase2') {
-                                        availableTabs.push('applications');
-                                    } else if (shareType === 'public_applications') {
-                                        availableTabs.push('public applications');
-                                    } else {
-                                        availableTabs.push('applications');
-                                        availableTabs.push('public applications');
-                                    }
-                                } else {
-                                    if (request?.status === 'Approved' || request?.status === 'Closed' || activeTab === 'applications') {
-                                        availableTabs.push('applications');
-                                    }
-                                    if (activeTab === 'public applications' || ((request?.status === 'Approved' || request?.status === 'Closed') && (request?.wasEverPublished || request?.isPublic || request?.isResourceGatewayPublic || (request?.publicApplicationsCount > 0) || isJobBoardLive || isResourceGatewayLive))) {
-                                        availableTabs.push('public applications');
-                                    }
-                                    if (request?.previousRequestId) {
-                                        availableTabs.push('legacy applications');
-                                    }
-                                }
-
-                                return availableTabs.map((tab) => (
-                                    <button
-                                        key={tab}
-                                        onClick={() => handleTabChange(tab)}
-                                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 capitalize ${activeTab === tab
-                                            ? 'bg-white text-blue-600 shadow-sm ring-1 ring-black/5'
-                                            : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
-                                            }`}
-                                    >
-                                        {tab}
-                                    </button>
-                                ));
-                            })()}
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                            <span className="flex items-center gap-1"><Building size={10} /> {request?.roleDetails?.department || '-'}</span>
+                            <span className="w-1 h-1 rounded-full bg-slate-300" />
+                            <span>#{request?.requestId ? request.requestId.slice(-6).toUpperCase() : ''}</span>
                         </div>
-
-                        {/* Right: Actions */}
-                        <div className="flex items-center justify-end gap-2 min-w-24" />
                     </div>
+                </div>
+                <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl overflow-x-auto">
+                    {availableTabs.map((tab) => (
+                        <button
+                            key={tab}
+                            onClick={() => handleTabChange(tab)}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all capitalize whitespace-nowrap ${activeTab === tab
+                                ? 'bg-white text-blue-600 shadow-xs ring-1 ring-black/5'
+                                : 'text-slate-500 hover:text-slate-700'
+                                }`}
+                        >
+                            {tab}
+                        </button>
+                    ))}
                 </div>
             </div>
 
             {/* Tab Content Container */}
-            <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="w-full mx-auto px-2 sm:px-4 py-2.5">
                 {activeTab === 'overview' && (
                     <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                         {/* Main Content Column */}

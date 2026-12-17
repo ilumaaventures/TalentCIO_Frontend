@@ -33,13 +33,13 @@ const MultiSelectFilter = ({
 
     return (
         <div className={`shrink-0 relative ${widthClass}`}>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{label}</label>
+            <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">{label}</label>
             <button
                 ref={triggerRef}
                 type="button"
                 onClick={() => onToggleOpen(isOpen ? null : label)}
                 data-multi-filter-trigger="true"
-                className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs text-slate-700 outline-none transition hover:border-slate-400 focus:ring-2 focus:ring-blue-500"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-left text-xs text-slate-700 outline-none transition hover:border-slate-400 focus:ring-2 focus:ring-blue-500"
             >
                 <span className="truncate">{getMultiFilterLabel(normalizedSelectedValues, emptyLabel)}</span>
                 <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
