@@ -92,36 +92,36 @@ const InterviewRoundCellCard = ({ round, roundName, onClick }) => {
     return (
         <div
             onClick={onClick}
-            className="bg-white rounded-lg p-3 border border-slate-200/80 shadow-2xs text-left min-w-[170px] max-w-[210px] h-[155px] flex flex-col justify-between my-1 cursor-pointer hover:border-blue-400 hover:shadow-md hover:scale-[1.01] transition-all"
+            className="bg-white rounded-lg p-2.5 border border-slate-200/80 shadow-2xs text-left min-w-[160px] max-w-[200px] h-[145px] flex flex-col justify-between my-1 cursor-pointer hover:border-blue-400 hover:shadow-md hover:scale-[1.01] transition-all"
         >
-            <div className="flex flex-col gap-1">
-                <div className="font-bold text-xs text-slate-800 border-b border-slate-100 pb-1 truncate">
+            <div className="flex flex-col gap-0.5">
+                <div className="font-bold text-[11px] text-slate-800 border-b border-slate-100 pb-1 truncate">
                     {round.levelName || roundName || 'Round'}
                 </div>
 
-                <div className="text-[11px] text-slate-600 truncate" title={interviewer || '—'}>
+                <div className="text-[10px] text-slate-600 truncate" title={interviewer || '—'}>
                     <span className="text-slate-500 font-medium">Interviewer:</span> {interviewer || '—'}
                 </div>
 
-                <div className="text-[11px] text-slate-600 truncate">
+                <div className="text-[10px] text-slate-600 truncate">
                     <span className="text-slate-500 font-medium">Scheduled:</span> {scheduledDate || '—'}
                 </div>
 
-                <div className="text-[11px] text-slate-600">
+                <div className="text-[10px] text-slate-600">
                     <span className="text-slate-500 font-medium">Rating:</span>{' '}
                     <span className={ratingText === 'N/A' ? 'text-slate-500 font-bold' : ratingNum >= 7 ? 'text-emerald-600 font-extrabold' : 'text-amber-600 font-extrabold'}>
                         {ratingText}
                     </span>
                 </div>
 
-                <div className="text-[11px] text-slate-600 flex items-center gap-1.5">
+                <div className="text-[10px] text-slate-600 flex items-center gap-1">
                     <span className="text-slate-500 font-medium">Result:</span>
                     {resultBadge}
                 </div>
             </div>
 
             {feedbackText && (
-                <div className="text-[11px] text-slate-600 border-t border-slate-100 pt-1 truncate" title={feedbackText}>
+                <div className="text-[10px] text-slate-600 border-t border-slate-100 pt-1 truncate" title={feedbackText}>
                     <span className="text-slate-500 font-medium">Feedback:</span>{' '}
                     <span className="italic text-slate-700">{truncatedFeedback}</span>
                 </div>
@@ -180,7 +180,7 @@ const CandidateTableRow = ({
         ? format(new Date(firstScheduledOrEvaluatedDate.scheduledDate || firstScheduledOrEvaluatedDate.evaluatedAt), 'dd-MMM-yyyy')
         : null;
 
-    const selectPillClass = "text-[11px] font-semibold rounded-full border border-slate-200 px-2.5 py-1 outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer w-28 text-center transition-colors shadow-2xs";
+    const selectPillClass = "text-[10px] font-semibold rounded-full border border-slate-200 px-2 py-0.5 outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer w-24 text-center transition-colors shadow-2xs";
 
     const handleOpenCandidateView = (e) => {
         e?.stopPropagation?.();
@@ -191,6 +191,109 @@ const CandidateTableRow = ({
         }
     };
 
+    if (selectedCandidateId) {
+        const isCurrentCandidate = selectedCandidateId === candidate._id;
+        const nameParts = String(candidate.candidateName || '').trim().split(/\s+/).filter(Boolean);
+        const initials = nameParts.length >= 2
+            ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+            : String(candidate.candidateName || '?').slice(0, 2).toUpperCase();
+        const score = candidate.matchScore ?? candidate.atsScore ?? candidate.matchPercentage ?? null;
+        const noticeText = Number(candidate.noticePeriod) === 0
+            ? 'Immediate'
+            : (candidate.noticePeriod !== undefined && candidate.noticePeriod !== null && candidate.noticePeriod !== ''
+                ? `${candidate.noticePeriod} days`
+                : '—');
+        const ctcText = (candidate.currentCTC !== undefined && candidate.currentCTC !== null && candidate.currentCTC !== '') ||
+            (candidate.expectedCTC !== undefined && candidate.expectedCTC !== null && candidate.expectedCTC !== '')
+            ? `${candidate.currentCTC ?? '—'} / ${candidate.expectedCTC ?? '—'}`
+            : '—';
+        const addedBy = candidate.profilePulledBy || getCandidateUploadedByName(candidate) || '—';
+        const cardDate = (candidate.uploadedAt || candidate.createdAt)
+            ? format(new Date(candidate.uploadedAt || candidate.createdAt), 'MM/dd/yyyy')
+            : null;
+        const decisionValue = activePhase === 3
+            ? candidate.phase3Decision
+            : activePhase === 2
+                ? candidate.phase2Decision
+                : candidate.decision;
+
+        return (
+            <div
+                onClick={() => handleSelectCandidate(candidate._id)}
+                className={`rounded-xl border bg-white p-3 transition-all cursor-pointer shadow-2xs hover:border-indigo-300 ${
+                    isCurrentCandidate
+                        ? 'border-slate-200 border-l-4 border-l-indigo-600 bg-indigo-50/15 shadow-sm'
+                        : 'border-slate-200'
+                }`}
+            >
+                <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        {!isLegacyView && (
+                            <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleCandidateSelection(candidate._id)}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                            />
+                        )}
+                        <div className="w-8 h-8 rounded-full bg-indigo-100/80 text-indigo-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                            {initials}
+                        </div>
+                        <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-xs truncate">
+                                {candidate.candidateName}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                                {candidate.totalExperience || 0} yrs exp
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                        {score !== null && score !== undefined && score !== '' ? (
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                {score}%
+                            </span>
+                        ) : decisionValue && decisionValue !== 'None' ? (
+                            <span className={`inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold ${getDecisionColor(decisionValue)}`}>
+                                {decisionValue}
+                            </span>
+                        ) : null}
+                    </div>
+                </div>
+
+                <div className="mt-2.5 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 grid grid-cols-2 gap-x-3 gap-y-2">
+                    <div className="min-w-0">
+                        <div className="text-[10px] text-slate-400 font-medium">Current Location</div>
+                        <div className="text-[11px] font-semibold text-slate-800 truncate">{candidate.currentLocation || '—'}</div>
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-[10px] text-slate-400 font-medium">Preferred Location</div>
+                        <div className="text-[11px] font-semibold text-slate-800 truncate">{candidate.preferredLocation || '—'}</div>
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-[10px] text-slate-400 font-medium">CTC (Curr / Exp)</div>
+                        <div className="text-[11px] font-semibold text-slate-800 truncate">{ctcText}</div>
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-[10px] text-slate-400 font-medium">Notice Period</div>
+                        <div className="text-[11px] font-semibold text-slate-800 truncate">{noticeText}</div>
+                    </div>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-500 truncate">
+                        By {addedBy}{cardDate ? ` • ${cardDate}` : ''}
+                    </span>
+                    <span className="inline-flex items-center rounded-md bg-blue-50 border border-blue-200/80 px-2 py-0.5 text-[10px] font-semibold text-blue-700 shrink-0">
+                        Source: {candidate.source || '—'}
+                    </span>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <tr
             key={candidate._id}
@@ -198,27 +301,24 @@ const CandidateTableRow = ({
             className={`border-b border-slate-200 hover:bg-blue-50/30 transition-colors cursor-pointer ${selectedCandidateId === candidate._id ? 'bg-blue-50/60 ring-2 ring-blue-500/20' : ''}`}
         >
             {!selectedCandidateId && !isLegacyView && (
-                <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                <td className="px-1.5 py-2 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                     <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleCandidateSelection(candidate._id)}
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
                 </td>
             )}
 
             {/* Candidate Name */}
-            <td className="px-3 py-2.5 align-middle">
+            <td className="px-2 py-2 align-middle">
                 <div className="flex flex-col">
-                    <span className="font-bold text-slate-800 text-xs hover:text-blue-600 transition-colors">
+                    <span className="font-bold text-slate-800 text-[11px] hover:text-blue-600 transition-colors">
                         {candidate.candidateName}
                     </span>
-                    {candidate.currentCompany && (
-                        <span className="text-[11px] text-slate-500">{candidate.currentCompany}</span>
-                    )}
                     {candidate.currentLocation && (
-                        <span className="text-[10px] text-slate-400">{candidate.currentLocation}</span>
+                        <span className="text-[9px] text-slate-400">{candidate.currentLocation}</span>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                         {candidate.isTransferred && (
@@ -283,12 +383,12 @@ const CandidateTableRow = ({
 
             {/* Contact */}
             {!selectedCandidateId && (
-                <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col text-xs text-slate-600">
+                <td className="px-2 py-2 align-middle">
+                    <div className="flex flex-col text-[11px] text-slate-600">
                         <span>{candidate.email}</span>
-                        <span className="text-slate-500 text-[11px] mt-0.5">{candidate.mobile}</span>
+                        <span className="text-slate-500 text-[10px] mt-0.5">{candidate.mobile}</span>
                         {isInterviewRoundView && (
-                            <span className="text-[11px] font-bold text-slate-800 mt-1">
+                            <span className="text-[10px] font-bold text-slate-800 mt-0.5">
                                 Exp: {candidate.totalExperience || 0} yrs
                             </span>
                         )}
@@ -298,8 +398,8 @@ const CandidateTableRow = ({
 
             {/* Experience */}
             {!selectedCandidateId && !isInterviewRoundView && (
-                <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col text-xs font-bold text-slate-700">
+                <td className="px-2 py-2 align-middle">
+                    <div className="flex flex-col text-[11px] font-bold text-slate-700">
                         <span>{candidate.totalExperience || 0} yrs</span>
                     </div>
                 </td>
@@ -307,8 +407,8 @@ const CandidateTableRow = ({
 
             {/* CTC Details */}
             {!selectedCandidateId && !isInterviewRoundView && (
-                <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col text-[11px] text-slate-600">
+                <td className="px-2 py-2 align-middle">
+                    <div className="flex flex-col text-[10px] text-slate-600">
                         {hasCandidateCtcDetails(candidate) ? (
                             <>
                                 {candidate.currentCTC !== undefined && candidate.currentCTC !== null && candidate.currentCTC !== '' && (
@@ -330,19 +430,19 @@ const CandidateTableRow = ({
 
             {/* Standard Interviews Pill */}
             {!selectedCandidateId && !isInterviewRoundView && (
-                <td className="px-3 py-2.5 align-middle">
+                <td className="px-2 py-2 align-middle">
                     <div
                         onClick={handleOpenCandidateView}
-                        className="flex flex-col items-center justify-center gap-0.5 min-w-28 cursor-pointer hover:bg-blue-50/60 p-1.5 rounded-lg transition-colors"
+                        className="flex flex-col items-center justify-center gap-0.5 min-w-24 cursor-pointer hover:bg-blue-50/60 p-1 rounded-lg transition-colors"
                     >
                         {statusSummary.label ? (
-                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusSummary.color}`}>
+                            <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${statusSummary.color}`}>
                                 {statusSummary.label}
                             </span>
                         ) : (
-                            <span className="text-slate-400 font-bold text-xs">-</span>
+                            <span className="text-slate-400 font-bold text-[11px]">-</span>
                         )}
-                        <span className="text-[10px] text-slate-500">{displayRounds.length} rounds total</span>
+                        <span className="text-[9px] text-slate-500">{displayRounds.length} rounds total</span>
                         {formattedDate && (
                             <span className="bg-slate-100 px-1.5 py-0.5 rounded text-[9px] font-medium text-slate-600">
                                 {formattedDate}
@@ -361,7 +461,7 @@ const CandidateTableRow = ({
                         String(r.levelName || '').trim().toLowerCase() === String(roundName).trim().toLowerCase()
                     );
                     return (
-                        <td key={roundName} className="px-3 py-2.5 align-top">
+                        <td key={roundName} className="px-2 py-2 align-top">
                             <InterviewRoundCellCard
                                 round={round}
                                 roundName={roundName}
@@ -374,7 +474,7 @@ const CandidateTableRow = ({
 
             {/* Decision Selector */}
             {!selectedCandidateId && (
-                <td className="px-3 py-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                <td className="px-2 py-2 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                     {activePhase === 1 && (
                         canMakeDecisions ? (
                             <select
@@ -442,10 +542,10 @@ const CandidateTableRow = ({
 
             {/* Pulled / Uploaded */}
             {!selectedCandidateId && !isInterviewRoundView && (
-                <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col text-[11px] text-slate-500">
+                <td className="px-2 py-2 align-middle">
+                    <div className="flex flex-col text-[10px] text-slate-500">
                         <span
-                            className="font-bold text-blue-600 mb-0.5 max-w-32 truncate cursor-pointer hover:underline"
+                            className="font-bold text-blue-600 mb-0.5 max-w-28 truncate cursor-pointer hover:underline"
                             title={candidate.profilePulledBy || '-'}
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -463,7 +563,7 @@ const CandidateTableRow = ({
                         {getCandidateUploadedByName(candidate) ? (
                             <button
                                 type="button"
-                                className="w-fit text-left text-[11px] font-semibold text-blue-700 hover:underline"
+                                className="w-fit text-left text-[10px] font-semibold text-blue-700 hover:underline"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setFilterUploadedBy([getCandidateUploadedByName(candidate)]);
@@ -474,13 +574,13 @@ const CandidateTableRow = ({
                                 {getCandidateUploadedByName(candidate)}
                             </button>
                         ) : (
-                            <span className="text-[11px] text-slate-400">Unknown uploader</span>
+                            <span className="text-[10px] text-slate-400">Unknown uploader</span>
                         )}
-                        <span className={`mt-0.5 w-fit rounded-full border px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wide ${getCandidateUploadType(candidate) === 'CV' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
+                        <span className={`mt-0.5 w-fit rounded-full border px-1.5 py-0.2 text-[8.5px] font-bold uppercase tracking-wide ${getCandidateUploadType(candidate) === 'CV' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
                             {getCandidateUploadType(candidate)}
                         </span>
                         {candidate.uploadedAt && (
-                            <span className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
+                            <span className="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap">
                                 {format(new Date(candidate.uploadedAt), 'MMM dd, yyyy hh:mm a')}
                             </span>
                         )}
@@ -489,7 +589,7 @@ const CandidateTableRow = ({
             )}
 
             {/* Actions */}
-            <td className="px-3 py-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+            <td className="px-1.5 py-2 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                 <button
                     onClick={(e) => toggleMenu(e, candidate._id)}
                     data-legacy-action-menu-trigger="true"

@@ -191,7 +191,10 @@ const CandidateFilters = ({
                         <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Interview Round</label>
                         <select
                             value={filterInterviewRound}
-                            onChange={(e) => setFilterInterviewRound(e.target.value)}
+                            onChange={(e) => {
+                                setFilterInterviewRound(e.target.value);
+                                setFilterDynamicStage?.('All');
+                            }}
                             className={`px-2.5 py-1 border rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-36 transition-colors ${filterInterviewRound
                                 ? 'border-red-500 bg-red-50 text-red-700 font-bold'
                                 : 'border-slate-300'
