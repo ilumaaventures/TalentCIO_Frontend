@@ -1801,6 +1801,11 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                     handleCloseCandidate={handleCloseCandidate}
                     handleToggleMaximize={handleToggleMaximize}
                     fetchCandidates={fetchCandidates}
+                    candidates={sortedActiveList}
+                    onSelectCandidate={handleSelectCandidate}
+                    onEditCandidate={handleEdit}
+                    canEditCandidates={canEditCandidates}
+                    activePhase={activePhase}
                 />
             </div>
 
