@@ -3,6 +3,20 @@ import { Upload, ArrowUpDown, ArrowUp, ArrowDown, Calendar, MessageSquare, Share
 import CandidateTableRow from './CandidateTableRow';
 import Skeleton from '@/components/ui/Skeleton';
 
+const COL_WIDTHS_STORAGE_KEY = 'ta_candidate_table_col_widths_v1';
+const DEFAULT_COL_WIDTHS = {
+    checkbox: 40,
+    candidate: 170,
+    contact: 195,
+    experience: 95,
+    ctc: 145,
+    interviews: 135,
+    decision: 120,
+    pulled: 155,
+    actions: 68
+};
+const MIN_COL_WIDTH = 55;
+
 const CandidateTable = ({
     hiringRequestId,
     navigate,
@@ -70,8 +84,91 @@ const CandidateTable = ({
     setPage,
     totalPages,
     filterInterviewRound,
+    filterDynamicStage,
+    setFilterDynamicStage,
     roundSummary
 }) => {
+    const [colWidths, setColWidths] = React.useState(() => {
+        try {
+            const raw = localStorage.getItem(COL_WIDTHS_STORAGE_KEY);
+            if (raw) {
+                return { ...DEFAULT_COL_WIDTHS, ...JSON.parse(raw) };
+            }
+        } catch {
+            // ignore storage errors
+        }
+        return { ...DEFAULT_COL_WIDTHS };
+    });
+
+    const colWidthsRef = React.useRef(colWidths);
+    React.useEffect(() => {
+        colWidthsRef.current = colWidths;
+    }, [colWidths]);
+
+    const startResize = React.useCallback((e, colKey) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const headerEl = e.currentTarget.parentElement;
+        const measuredWidth = headerEl ? headerEl.getBoundingClientRect().width : 0;
+        const startWidth = colWidthsRef.current[colKey] || measuredWidth || DEFAULT_COL_WIDTHS[colKey] || 150;
+
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+
+        const handleMouseMove = (moveEvent) => {
+            const delta = moveEvent.clientX - startX;
+            const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(startWidth + delta));
+            setColWidths((prev) => {
+                const updated = { ...prev, [colKey]: nextWidth };
+                colWidthsRef.current = updated;
+                return updated;
+            });
+        };
+
+        const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+            try {
+                localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(colWidthsRef.current));
+            } catch {
+                // ignore storage errors
+            }
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    }, []);
+
+    const resetColumnWidth = React.useCallback((colKey) => {
+        const defaultVal = DEFAULT_COL_WIDTHS[colKey] || 180;
+        setColWidths((prev) => {
+            const updated = { ...prev, [colKey]: defaultVal };
+            try {
+                localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(updated));
+            } catch {
+                // ignore storage errors
+            }
+            return updated;
+        });
+    }, []);
+
+    const renderResizer = (colKey) => (
+        <span
+            onMouseDown={(e) => startResize(e, colKey)}
+            onDoubleClick={(e) => {
+                e.stopPropagation();
+                resetColumnWidth(colKey);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize rounded-full hover:bg-blue-400/80 active:bg-blue-600 transition-colors select-none z-10"
+            title="Drag to resize column (double-click to reset)"
+        />
+    );
+
     const isInterviewRoundView = Boolean(filterInterviewRound && filterInterviewRound.trim() !== '');
 
     const activeInterviewRounds = React.useMemo(() => {
@@ -273,11 +370,32 @@ const CandidateTable = ({
                             </button>
                         )}
                     </div>
-                ) : activeRoundStats ? (
+                ) : activeRoundStats ? (() => {
+                    const isClearedDynamicStage = Boolean(
+                        filterInterviewRound &&
+                        filterDynamicStage &&
+                        filterDynamicStage.toLowerCase() === `cleared_${filterInterviewRound}`.toLowerCase()
+                    );
+                    const hasDynamicStage = Boolean(filterDynamicStage && filterDynamicStage !== 'All');
+                    const isShortlistedActive = filterInterviewStatus === 'Passed' || isClearedDynamicStage;
+                    const handleRoundStatusPillClick = (nextStatus) => {
+                        setPage?.(1);
+                        setFilterDynamicStage?.('All');
+                        if (nextStatus === 'Passed' && isClearedDynamicStage) {
+                            setFilterInterviewStatus?.('All');
+                            return;
+                        }
+                        setFilterInterviewStatus?.(filterInterviewStatus === nextStatus ? 'All' : nextStatus);
+                    };
+                    return (
                     <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700 self-center">
                         <div
-                            onClick={() => setFilterInterviewStatus?.('All')}
-                            className={`flex items-center gap-1.5 cursor-pointer hover:bg-slate-200/60 px-2 py-1 rounded-lg transition-all ${filterInterviewStatus === 'All' ? 'bg-slate-200/80 font-bold ring-1 ring-slate-300' : ''}`}
+                            onClick={() => {
+                                setPage?.(1);
+                                setFilterDynamicStage?.('All');
+                                setFilterInterviewStatus?.('All');
+                            }}
+                            className={`flex items-center gap-1.5 cursor-pointer hover:bg-slate-200/60 px-2 py-1 rounded-lg transition-all ${filterInterviewStatus === 'All' && !hasDynamicStage ? 'bg-slate-200/80 font-bold ring-1 ring-slate-300' : ''}`}
                             title="Click to show all candidates of this round"
                         >
                             <Calendar className="text-slate-500 size-4" />
@@ -287,35 +405,35 @@ const CandidateTable = ({
                         <span className="text-slate-300 font-normal">|</span>
                         <div className="flex items-center gap-1.5 font-extrabold text-xs">
                             <span
-                                onClick={() => setFilterInterviewStatus?.(filterInterviewStatus === 'Passed' ? 'All' : 'Passed')}
-                                className={`text-emerald-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${filterInterviewStatus === 'Passed' ? 'bg-emerald-100 ring-1 ring-emerald-400/80' : 'hover:bg-emerald-50'}`}
+                                onClick={() => handleRoundStatusPillClick('Passed')}
+                                className={`text-emerald-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${isShortlistedActive ? 'bg-emerald-100 ring-1 ring-emerald-400/80' : 'hover:bg-emerald-50'}`}
                                 title="Click to filter Shortlisted / Passed candidates"
                             >
                                 SH:{activeRoundStats.shortlisted}
                             </span>
                             <span
-                                onClick={() => setFilterInterviewStatus?.(filterInterviewStatus === 'Failed' ? 'All' : 'Failed')}
+                                onClick={() => handleRoundStatusPillClick('Failed')}
                                 className={`text-rose-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${filterInterviewStatus === 'Failed' ? 'bg-rose-100 ring-1 ring-rose-400/80' : 'hover:bg-rose-50'}`}
                                 title="Click to filter Rejected / Failed candidates"
                             >
                                 RJ:{activeRoundStats.rejected}
                             </span>
                             <span
-                                onClick={() => setFilterInterviewStatus?.(filterInterviewStatus === 'Did Not Turn Up' ? 'All' : 'Did Not Turn Up')}
+                                onClick={() => handleRoundStatusPillClick('Did Not Turn Up')}
                                 className={`text-orange-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${filterInterviewStatus === 'Did Not Turn Up' ? 'bg-orange-100 ring-1 ring-orange-400/80' : 'hover:bg-orange-50'}`}
                                 title="Click to filter Did Not Turn Up candidates"
                             >
                                 DNTU:{activeRoundStats.didNotTurnUp}
                             </span>
                             <span
-                                onClick={() => setFilterInterviewStatus?.(filterInterviewStatus === 'Left in between' ? 'All' : 'Left in between')}
+                                onClick={() => handleRoundStatusPillClick('Left in between')}
                                 className={`text-purple-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${filterInterviewStatus === 'Left in between' ? 'bg-purple-100 ring-1 ring-purple-400/80' : 'hover:bg-purple-50'}`}
                                 title="Click to filter Left In Between candidates"
                             >
                                 LIB:{activeRoundStats.leftInBetween}
                             </span>
                             <span
-                                onClick={() => setFilterInterviewStatus?.(filterInterviewStatus === 'Pending' ? 'All' : 'Pending')}
+                                onClick={() => handleRoundStatusPillClick('Pending')}
                                 className={`text-amber-600 cursor-pointer px-2 py-0.5 rounded-md transition-all ${filterInterviewStatus === 'Pending' ? 'bg-amber-100 ring-1 ring-amber-400/80' : 'hover:bg-amber-50'}`}
                                 title="Click to filter Pending / Scheduled candidates"
                             >
@@ -323,7 +441,8 @@ const CandidateTable = ({
                             </span>
                         </div>
                     </div>
-                ) : (filterStatus && filterStatus !== 'All' && filterStatus !== 'Total Sourced' && ['Interested', 'Not Interested', 'Not Relevant', 'Not Picking', 'High expectation', 'Long Notice period', 'Location Not suitable', 'Other', 'None', 'OTH'].includes(filterStatus)) ? (
+                    );
+                })() : (filterStatus && filterStatus !== 'All' && filterStatus !== 'Total Sourced' && ['Interested', 'Not Interested', 'Not Relevant', 'Not Picking', 'High expectation', 'Long Notice period', 'Location Not suitable', 'Other', 'None', 'OTH'].includes(filterStatus)) ? (
                     <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-slate-700 self-center">
                         <span className="text-slate-400 font-bold">Status:</span>
                         <div className="flex items-center gap-2 font-extrabold text-xs">
@@ -359,62 +478,153 @@ const CandidateTable = ({
                 </div>
             </div>
 
+            {selectedCandidateId ? (
+                <div className="p-2.5 space-y-2.5 max-h-[calc(100vh-220px)] overflow-y-auto scrollbar-hide">
+                    {loading ? (
+                        [...Array(5)].map((_, i) => (
+                            <div key={`skel-card-${i}`} className="p-3 rounded-xl border border-slate-200 bg-white">
+                                <Skeleton className="h-24 w-full rounded" />
+                            </div>
+                        ))
+                    ) : paginatedCandidates.length === 0 ? (
+                        <div className="px-4 py-12 text-center text-slate-500 bg-slate-50/30 rounded-xl border border-slate-200">
+                            <div className="flex flex-col items-center justify-center gap-1.5 py-4">
+                                <span className="font-semibold text-slate-700 text-sm">No candidates found for this status</span>
+                                <span className="text-xs text-slate-400">Click on another status in the bar above to view candidates.</span>
+                            </div>
+                        </div>
+                    ) : (
+                        paginatedCandidates.map((candidate) => (
+                            <CandidateTableRow
+                                key={candidate._id}
+                                candidate={candidate}
+                                selectedCandidateId={selectedCandidateId}
+                                isLegacyView={isLegacyView}
+                                selectedCandidateIds={selectedCandidateIds}
+                                toggleCandidateSelection={toggleCandidateSelection}
+                                handleSelectCandidate={handleSelectCandidate}
+                                canViewCandidateDetails={canViewCandidateDetails}
+                                activePhase={activePhase}
+                                canMakeDecisions={canMakeDecisions}
+                                canManagePhase3Decisions={canManagePhase3Decisions}
+                                handleDecisionChange={handleDecisionChange}
+                                handlePhase2DecisionChange={handlePhase2DecisionChange}
+                                handlePhase3DecisionChange={handlePhase3DecisionChange}
+                                setFilterPulledBy={setFilterPulledBy}
+                                setFilterUploadedBy={setFilterUploadedBy}
+                                setFilterStatus={setFilterStatus}
+                                setFilterDecision={setFilterDecision}
+                                setFilterInterviewStatus={setFilterInterviewStatus}
+                                setOpenMultiFilter={setOpenMultiFilter}
+                                toggleMenu={toggleMenu}
+                                activeMenu={activeMenu}
+                                setActiveMenu={setActiveMenu}
+                                menuPosition={menuPosition}
+                                handleView={handleView}
+                                setProfileTarget={setProfileTarget}
+                                canEditCandidates={canEditCandidates}
+                                handleEdit={handleEdit}
+                                isProfileSharedCandidate={isProfileSharedCandidate}
+                                handleMoveToNextPhase={handleMoveToNextPhase}
+                                canBulkTransfer={canBulkTransfer}
+                                openTransferModal={openTransferModal}
+                                handleMoveBackToPreviousPhase={handleMoveBackToPreviousPhase}
+                                canTransferCandidates={canTransferCandidates}
+                                handleTransferToOnboarding={handleTransferToOnboarding}
+                                canDeleteCandidates={canDeleteCandidates}
+                                handleDelete={handleDelete}
+                                isInterviewRoundView={isInterviewRoundView}
+                                activeInterviewRounds={activeInterviewRounds}
+                            />
+                        ))
+                    )}
+                </div>
+            ) : (
             <div className="w-full overflow-x-auto">
-                <div className={selectedCandidateId || isInterviewRoundView ? "w-full" : "min-w-275"}>
-                    <table className="w-full">
+                <div className={isInterviewRoundView ? "w-full" : "min-w-[900px]"}>
+                    <table
+                        className="w-full table-fixed"
+                        style={{
+                            minWidth: '100%',
+                            width: (() => {
+                                const keys = [
+                                    ...(!isLegacyView ? ['checkbox'] : []),
+                                    'candidate',
+                                    'contact',
+                                    ...(!isInterviewRoundView ? ['experience', 'ctc', 'interviews'] : activeInterviewRounds.map((r) => `round:${r}`)),
+                                    'decision',
+                                    ...(!isInterviewRoundView ? ['pulled'] : []),
+                                    'actions'
+                                ];
+                                return keys.reduce((sum, k) => sum + (colWidths[k] || (k.startsWith('round:') ? 185 : DEFAULT_COL_WIDTHS[k] || 140)), 0);
+                            })()
+                        }}
+                    >
                         <thead className="bg-slate-50 border-b border-slate-200">
                             <tr key="header-row">
                                 {!selectedCandidateId && !isLegacyView && (
-                                    <th className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+                                    <th style={{ width: colWidths.checkbox }} className="relative px-1.5 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border-r border-slate-200">
                                         <input
                                             type="checkbox"
                                             checked={allVisibleSelected}
                                             onChange={toggleSelectAllVisible}
-                                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                            className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                         />
+                                        {renderResizer('checkbox')}
                                     </th>
                                 )}
-                                <th onClick={() => handleHeaderSort('candidate')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                <th style={{ width: colWidths.candidate }} onClick={() => handleHeaderSort('candidate')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                     Candidate {renderSortIcon('candidate')}
+                                    {renderResizer('candidate')}
                                 </th>
                                 {!selectedCandidateId && (
-                                    <th onClick={() => handleHeaderSort('contact')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.contact }} onClick={() => handleHeaderSort('contact')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         Contact {renderSortIcon('contact')}
+                                        {renderResizer('contact')}
                                     </th>
                                 )}
                                 {!selectedCandidateId && !isInterviewRoundView && (
-                                    <th onClick={() => handleHeaderSort('experience')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.experience }} onClick={() => handleHeaderSort('experience')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         Experience {renderSortIcon('experience')}
+                                        {renderResizer('experience')}
                                     </th>
                                 )}
                                 {!selectedCandidateId && !isInterviewRoundView && (
-                                    <th onClick={() => handleHeaderSort('ctc')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.ctc }} onClick={() => handleHeaderSort('ctc')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         CTC Details {renderSortIcon('ctc')}
+                                        {renderResizer('ctc')}
                                     </th>
                                 )}
                                 {!selectedCandidateId && !isInterviewRoundView && (
-                                    <th onClick={() => handleHeaderSort('interviews')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.interviews }} onClick={() => handleHeaderSort('interviews')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         Interviews {renderSortIcon('interviews')}
+                                        {renderResizer('interviews')}
                                     </th>
                                 )}
                                 {!selectedCandidateId && isInterviewRoundView && (
-                                    activeInterviewRounds.map((roundName) => (
-                                        <th key={roundName} className="px-3 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap min-w-[170px]">
-                                            {roundName}
-                                        </th>
-                                    ))
+                                    activeInterviewRounds.map((roundName) => {
+                                        const roundKey = `round:${roundName}`;
+                                        return (
+                                            <th key={roundName} style={{ width: colWidths[roundKey] || 185 }} className="relative px-2 py-2.5 text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border-r border-slate-200">
+                                                {roundName}
+                                                {renderResizer(roundKey)}
+                                            </th>
+                                        );
+                                    })
                                 )}
                                 {!selectedCandidateId && (
-                                    <th onClick={() => handleHeaderSort('decision')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.decision }} onClick={() => handleHeaderSort('decision')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         Decision {renderSortIcon('decision')}
+                                        {renderResizer('decision')}
                                     </th>
                                 )}
                                 {!selectedCandidateId && !isInterviewRoundView && (
-                                    <th onClick={() => handleHeaderSort('pulled')} className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none">
+                                    <th style={{ width: colWidths.pulled }} onClick={() => handleHeaderSort('pulled')} className="relative px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-slate-800 transition-colors select-none border-r border-slate-200">
                                         Pulled / Uploaded {renderSortIcon('pulled')}
+                                        {renderResizer('pulled')}
                                     </th>
                                 )}
-                                <th className="px-4 py-3.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+                                <th style={{ width: colWidths.actions }} className="relative px-1.5 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
                                     Actions
                                 </th>
                             </tr>
@@ -486,6 +696,7 @@ const CandidateTable = ({
                     </table>
                 </div>
             </div>
+            )}
 
             {/* Pagination Controls */}
             {!loading && (activeList.length > 0 || (usesBackendPagination && serverResultCount > 0)) && (

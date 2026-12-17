@@ -29,6 +29,7 @@ const CandidateMetricsCards = ({
     setFilterProfileShared,
     filterInterviewRound,
     setFilterInterviewRound,
+    setFilterDynamicStage,
     filterPreference,
     filterRating,
     filterExperience,
@@ -50,6 +51,7 @@ const CandidateMetricsCards = ({
         setFilterTransferred('All');
         setFilterProfileShared(false);
         setFilterInterviewRound('');
+        setFilterDynamicStage?.('All');
     };
 
     const colorMap = {
@@ -346,9 +348,11 @@ const CandidateMetricsCards = ({
                                     setPage?.(1);
                                     if (isCurrentActive) {
                                         setFilterInterviewRound('');
+                                        setFilterDynamicStage?.('All');
                                     } else {
                                         clearRoundFilter();
                                         setFilterInterviewRound(node);
+                                        setFilterDynamicStage?.(`Cleared_${node}`);
                                     }
                                 }}
                                 className={`bg-white border border-slate-200 border-b-[3px] rounded-lg border-b-amber-500 shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
@@ -518,9 +522,11 @@ const CandidateMetricsCards = ({
                                     setPage?.(1);
                                     if (isCurrentActive) {
                                         setFilterInterviewRound('');
+                                        setFilterDynamicStage?.('All');
                                     } else {
                                         clearRoundFilter();
                                         setFilterInterviewRound(node);
+                                        setFilterDynamicStage?.(`Cleared_${node}`);
                                     }
                                 }}
                                 className={`bg-white border border-slate-200 border-b-[3px] rounded-lg border-b-amber-500 shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
