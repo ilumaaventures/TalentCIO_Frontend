@@ -11,7 +11,6 @@ import {
     FileText,
     FileX,
     Globe,
-    RefreshCw,
     Target,
     Users,
     Search,
@@ -47,6 +46,7 @@ import toast from 'react-hot-toast';
 import Skeleton from '@/components/ui/Skeleton';
 
 const PublicApplicationsView = lazy(() => import('@/features/talent-acquisition/components/PublicApplicationsView'));
+const CandidateList = lazy(() => import('@/features/talent-acquisition/pages/CandidateList'));
 import {
     createNoCacheRequestConfig,
     invalidateTACaches,
@@ -241,11 +241,11 @@ const TrendMetricCard = ({ label, value, meta, icon, trend, theme = 'blue' }) =>
 
 const SectionCard = ({ title, action, children }) => (
     <section className="rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
+        <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <h3 className="font-ta-head text-[11px] font-bold text-slate-800">{title}</h3>
             {action}
         </div>
-        <div className="p-3.5">{children}</div>
+        <div className="p-2.5 sm:p-3">{children}</div>
     </section>
 );
 
@@ -408,6 +408,11 @@ const TalentAcquisitionDashboard = () => {
     const [reqTotalPages, setReqTotalPages] = useState(1);
     const [reqTotalRequests, setReqTotalRequests] = useState(0);
     const [isReqLoading, setIsReqLoading] = useState(false);
+    const [recentWorkedReqs, setRecentWorkedReqs] = useState([]);
+    const [loadingRecentWorked, setLoadingRecentWorked] = useState(false);
+    const [recentClientFilter, setRecentClientFilter] = useState('All');
+    const [recentReqSearch, setRecentReqSearch] = useState('');
+    const [selectedRecentReqId, setSelectedRecentReqId] = useState(null);
 
     const sharedRequestsCount = useMemo(() => {
         return requests.filter(r => r.isShared).length;
@@ -814,6 +819,75 @@ const canShowApplicationsTab = (user) => {
         }
     }, [reqPage, reqLimit, debouncedReqSearch, reqStatusFilter, reqTypeFilter]);
 
+    const fetchRecentWorkedRequisitions = useCallback(async () => {
+        setLoadingRecentWorked(true);
+        try {
+            const response = await api.get('/recruitment/current-requisitions', createNoCacheRequestConfig());
+            const list = Array.isArray(response.data?.requisitions) ? response.data.requisitions : [];
+            setRecentWorkedReqs(list);
+        } catch (err) {
+            console.error('Error fetching recent worked requisitions:', err);
+            setRecentWorkedReqs([]);
+        } finally {
+            setLoadingRecentWorked(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (activeTab === 'requisitions') {
+            void fetchRecentWorkedRequisitions();
+        }
+    }, [activeTab, fetchRecentWorkedRequisitions]);
+
+    const recentClientOptions = useMemo(() => (
+        [...new Set(
+            recentWorkedReqs
+                .map((item) => String(item.clientName || '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b))
+    ), [recentWorkedReqs]);
+
+    const requestsById = useMemo(() => {
+        const map = new Map();
+        for (const r of requests) {
+            if (r?._id) {
+                map.set(String(r._id), r);
+            }
+        }
+        return map;
+    }, [requests]);
+
+    const filteredRecentWorkedReqs = useMemo(() => {
+        const q = recentReqSearch.trim().toLowerCase();
+        return recentWorkedReqs
+            .filter((item) => {
+                if (reqTypeFilter !== 'all') {
+                    const meta = requestsById.get(String(item.hiringRequestId));
+                    if (reqTypeFilter === 'internal' && meta?.isShared) return false;
+                    if (reqTypeFilter === 'shared' && !meta?.isShared) return false;
+                    if (reqTypeFilter === 'shared_by_me') {
+                        const isSharedOut = !meta?.isShared && ((meta?.sharedWithCount || 0) > 0 || (Array.isArray(meta?.sharedTenants) && meta.sharedTenants.length > 0));
+                        if (!isSharedOut) return false;
+                    }
+                }
+                if (recentClientFilter !== 'All' && String(item.clientName || '').trim() !== recentClientFilter) {
+                    return false;
+                }
+                if (!q) return true;
+                return `${item.requestId || ''} ${item.title || ''} ${item.clientName || ''} ${item.location || ''}`
+                    .toLowerCase()
+                    .includes(q);
+            })
+            .sort((a, b) => new Date(b.lastActivityAt || 0) - new Date(a.lastActivityAt || 0));
+    }, [recentWorkedReqs, recentClientFilter, recentReqSearch, reqTypeFilter, requestsById]);
+
+    const activeRecentReqId = useMemo(() => {
+        if (selectedRecentReqId && filteredRecentWorkedReqs.some((r) => String(r.hiringRequestId) === String(selectedRecentReqId))) {
+            return selectedRecentReqId;
+        }
+        return filteredRecentWorkedReqs[0]?.hiringRequestId || null;
+    }, [selectedRecentReqId, filteredRecentWorkedReqs]);
+
     const hasSeededReqListRef = useRef(false);
 
     useEffect(() => {
@@ -912,6 +986,17 @@ const canShowApplicationsTab = (user) => {
 
         return () => window.clearTimeout(timer);
     }, [loadDashboard]);
+
+    useEffect(() => {
+        const handleRefreshEvent = () => {
+            void loadDashboard({ silent: true });
+            if (activeTab === 'requisitions') {
+                void fetchRecentWorkedRequisitions();
+            }
+        };
+        window.addEventListener('ta:dashboard-refresh', handleRefreshEvent);
+        return () => window.removeEventListener('ta:dashboard-refresh', handleRefreshEvent);
+    }, [loadDashboard, activeTab, fetchRecentWorkedRequisitions]);
 
     const topMetrics = useMemo(() => analytics?.topMetrics || {}, [analytics]);
     const pendingRequestsCount = useMemo(
@@ -2260,138 +2345,92 @@ const canShowApplicationsTab = (user) => {
     );
 
     const renderRequisitions = () => (
-        <SectionCard
-            title="Requisition Command View"
-            action={<Link to="/ta/create-request" className="text-[11px] font-semibold text-blue-600 hover:text-blue-700">+ Create new requisition</Link>}
-        >
-            {/* Top Metric Cards (Includes Shared Requisitions card only when shared requisitions exist) */}
-            <div className={`mb-6 grid gap-4 ${sharedRequestsCount > 0 ? 'grid-cols-2 lg:grid-cols-5' : 'grid-cols-2 md:grid-cols-4'}`}>
-                <div 
-                    onClick={() => handleSelectReqType('all')}
-                    className={`rounded-xl p-3.5 cursor-pointer transition-all border ${
-                        reqTypeFilter === 'all' 
-                            ? 'bg-white border-blue-300 ring-2 ring-blue-500/20 shadow-xs' 
-                            : 'bg-slate-50 border-slate-100 hover:bg-slate-100/80'
-                    }`}
-                >
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">Total Requisitions</p>
-                    <p className="font-ta-head mt-2 text-xl font-bold text-slate-950">{reqTotalRequests || requests.length}</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">Approved</p>
-                    <p className="font-ta-head mt-2 text-xl font-bold text-emerald-600">{approvedRequestsCount}</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">Pending Review</p>
-                    <p className="font-ta-head mt-2 text-xl font-bold text-amber-600">{pendingRequestsCount}</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">Closed</p>
-                    <p className="font-ta-head mt-2 text-xl font-bold text-slate-600">{requests.filter((item) => item.status === 'Closed').length}</p>
-                </div>
-
-                {/* Shared Requisitions Card — ONLY rendered when there are shared requisitions */}
-                {sharedRequestsCount > 0 && (
-                    <div 
-                        onClick={() => handleSelectReqType(reqTypeFilter === 'shared' ? 'all' : 'shared')}
-                        className={`group relative overflow-hidden rounded-xl p-3.5 cursor-pointer transition-all border ${
-                            reqTypeFilter === 'shared'
-                                ? 'bg-indigo-50/90 border-indigo-300 ring-2 ring-indigo-500/25 shadow-xs'
-                                : 'bg-gradient-to-br from-indigo-50/60 to-purple-50/40 border-indigo-200/80 hover:border-indigo-300 hover:bg-indigo-50'
-                        }`}
-                        title="Click to view shared requisitions"
-                    >
-                        <div className="flex items-center justify-between">
-                            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-700 flex items-center gap-1.5">
-                                <Share2 size={12} className="text-indigo-600" />
-                                Shared Requisitions
-                            </p>
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700">
-                                {reqTypeFilter === 'shared' ? 'Active' : 'Shared'}
-                            </span>
+        <div className="space-y-2.5">
+            {/* Recent Worked Requisitions — Horizontal Strip (matches Recruitment page, no auto-open resume) */}
+            <div className="bg-white border border-slate-200 rounded-xl shadow-xs px-3 py-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold text-slate-900 whitespace-nowrap">
+                        Recent Worked Requisitions <span className="font-normal text-slate-400">({filteredRecentWorkedReqs.length})</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <select
+                            value={reqTypeFilter}
+                            onChange={(e) => handleSelectReqType(e.target.value)}
+                            aria-label="Filter requisitions by scope"
+                            className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 bg-white outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        >
+                            <option value="all">All Requisitions ({requests.length})</option>
+                            <option value="internal">Internal Requisitions ({internalRequestsCount})</option>
+                            {sharedRequestsCount > 0 && (
+                                <option value="shared">Shared with Us ({sharedRequestsCount})</option>
+                            )}
+                            <option value="shared_by_me">Shared by Us ({sharedByMeCount})</option>
+                        </select>
+                        <select
+                            value={recentClientFilter}
+                            onChange={(e) => setRecentClientFilter(e.target.value)}
+                            aria-label="Filter recent requisitions by client"
+                            className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 bg-white outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        >
+                            <option value="All">All Clients</option>
+                            {recentClientOptions.map((clientName) => (
+                                <option key={clientName} value={clientName}>{clientName}</option>
+                            ))}
+                        </select>
+                        <div className="relative">
+                            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={recentReqSearch}
+                                onChange={(e) => setRecentReqSearch(e.target.value)}
+                                placeholder="Search requisitions or client..."
+                                className="pl-7 pr-2.5 py-1 rounded-lg border border-slate-200 text-[11px] bg-white w-44 sm:w-52 outline-none focus:ring-2 focus:ring-indigo-500/20"
+                            />
                         </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <p className="font-ta-head text-xl font-bold text-indigo-950">{sharedRequestsCount}</p>
-                            <span className="text-[10px] font-medium text-indigo-600 group-hover:underline">
-                                {reqTypeFilter === 'shared' ? 'Filtered ✓' : 'View shared →'}
-                            </span>
-                        </div>
+                        <Link
+                            to="/ta/create-request"
+                            className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap"
+                        >
+                            + Create new requisition
+                        </Link>
+                    </div>
+                </div>
+                {loadingRecentWorked && recentWorkedReqs.length === 0 ? (
+                    <div className="py-2 text-[11px] text-slate-400">Loading recent worked requisitions...</div>
+                ) : filteredRecentWorkedReqs.length === 0 ? (
+                    <div className="py-1.5 text-[11px] text-slate-400">No recent worked requisitions found.</div>
+                ) : (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                        {filteredRecentWorkedReqs.map((reqItem) => {
+                            const isActiveCard = String(activeRecentReqId) === String(reqItem.hiringRequestId);
+                            return (
+                                <button
+                                    key={reqItem.hiringRequestId}
+                                    type="button"
+                                    onClick={() => setSelectedRecentReqId(reqItem.hiringRequestId)}
+                                    className={`shrink-0 text-left rounded-lg border px-3 py-1.5 transition min-w-[150px] max-w-[210px] cursor-pointer ${
+                                        isActiveCard
+                                            ? 'border-indigo-500 bg-indigo-50/70 shadow-2xs'
+                                            : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40'
+                                    }`}
+                                    title={`${reqItem.title}${reqItem.clientName ? ` • ${reqItem.clientName}` : ''}`}
+                                >
+                                    <div className={`text-[11px] font-bold truncate ${isActiveCard ? 'text-indigo-700' : 'text-slate-900'}`}>
+                                        {reqItem.title}
+                                    </div>
+                                    <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                                        <Users size={11} />
+                                        <span>{reqItem.totalCandidates || 0}</span>
+                                    </div>
+                                </button>
+                            );
+                        })}
                     </div>
                 )}
             </div>
 
-            {/* Scope Filter Tabs (All / Internal / Shared) */}
-            <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-2.5">
-                <button
-                    type="button"
-                    onClick={() => handleSelectReqType('all')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                        reqTypeFilter === 'all'
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                    }`}
-                >
-                    <FolderKanban size={13} />
-                    All Requisitions
-                    <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${reqTypeFilter === 'all' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                        {requests.length}
-                    </span>
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() => handleSelectReqType('internal')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                        reqTypeFilter === 'internal'
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                    }`}
-                >
-                    <BriefcaseBusiness size={13} />
-                    Internal Requisitions
-                    <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${reqTypeFilter === 'internal' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                        {internalRequestsCount}
-                    </span>
-                </button>
-
-                {sharedRequestsCount > 0 && (
-                    <button
-                        type="button"
-                        onClick={() => handleSelectReqType('shared')}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                            reqTypeFilter === 'shared'
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
-                        }`}
-                    >
-                        <Share2 size={13} />
-                        Shared with Us
-                        <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${reqTypeFilter === 'shared' ? 'bg-indigo-700 text-white' : 'bg-indigo-200/80 text-indigo-900'}`}>
-                            {sharedRequestsCount}
-                        </span>
-                    </button>
-                )}
-
-                <button
-                    type="button"
-                    onClick={() => handleSelectReqType('shared_by_me')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                        reqTypeFilter === 'shared_by_me'
-                            ? 'bg-violet-600 text-white shadow-xs'
-                            : 'bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200'
-                    }`}
-                >
-                    <Share2 size={13} />
-                    Shared by Us
-                    <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${reqTypeFilter === 'shared_by_me' ? 'bg-violet-700 text-white' : 'bg-violet-200/80 text-violet-900'}`}>
-                        {sharedByMeCount}
-                    </span>
-                </button>
-            </div>
-
-            {/* Banner when viewing Shared Requisitions */}
             {reqTypeFilter === 'shared' && (
-                <div className="mb-4 flex items-center justify-between rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-white px-3.5 py-2.5 text-xs text-indigo-900">
+                <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-white px-3 py-1.5 text-[11px] text-indigo-900">
                     <div className="flex items-center gap-2">
                         <Share2 size={15} className="text-indigo-600 shrink-0" />
                         <span>
@@ -2408,228 +2447,20 @@ const canShowApplicationsTab = (user) => {
                 </div>
             )}
 
-            {reqTypeFilter === 'shared_by_me' && (
-                <div className="mb-4 flex items-center justify-between rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-indigo-50/50 to-white px-3.5 py-2.5 text-xs text-violet-900">
-                    <div className="flex items-center gap-2">
-                        <Share2 size={15} className="text-violet-600 shrink-0" />
-                        <span>
-                            Showing requisitions your workspace has shared with partner companies, along with each partner&apos;s acceptance status.
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => handleSelectReqType('all')}
-                        className="text-[11px] font-semibold text-violet-600 hover:underline shrink-0"
-                    >
-                        Show all requisitions
-                    </button>
-                </div>
-            )}
-
-            {/* Search & Filter Controls */}
-            <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between bg-slate-50/70 p-3 rounded-xl border border-slate-200/80">
-                <div className="relative flex-1 max-w-md">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                        type="text"
-                        value={reqSearchInput}
-                        onChange={(e) => {
-                            setReqSearchInput(e.target.value);
-                            setReqPage(1);
-                        }}
-                        placeholder="Search requisition ID, title, client, department..."
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-8 text-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            {activeRecentReqId ? (
+                <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+                    <CandidateList
+                        key={activeRecentReqId}
+                        hiringRequestId={activeRecentReqId}
+                        embedded
                     />
-                    {reqSearchInput && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setReqSearchInput('');
-                                setReqPage(1);
-                            }}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600"
-                        >
-                            ×
-                        </button>
-                    )}
+                </Suspense>
+            ) : !loadingRecentWorked ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-400">
+                    No recent worked requisitions with candidates found.
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                        <span>Status:</span>
-                        <select
-                            value={reqStatusFilter}
-                            onChange={(e) => {
-                                setReqStatusFilter(e.target.value);
-                                setReqPage(1);
-                            }}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-                        >
-                            <option value="All">All Statuses</option>
-                            <option value="Approved">Approved</option>
-                            <option value="Pending_Approval">Pending Approval</option>
-                            <option value="Submitted">Submitted</option>
-                            <option value="Draft">Draft</option>
-                            <option value="Closed">Closed</option>
-                            <option value="Rejected">Rejected</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                        <span>Show:</span>
-                        <select
-                            value={reqLimit}
-                            onChange={(e) => {
-                                setReqLimit(Number(e.target.value));
-                                setReqPage(1);
-                            }}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-                        >
-                            <option value={30}>30 per page</option>
-                            <option value={50}>50 per page</option>
-                            <option value={100}>100 per page</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div className="overflow-x-auto min-h-[300px]">
-                {isReqLoading ? (
-                    <div className="py-12 text-center text-xs font-medium text-slate-400 animate-pulse">
-                        Loading requisitions...
-                    </div>
-                ) : (
-                    <table className="min-w-full text-xs">
-                        <thead>
-                            <tr className="border-b border-slate-200 text-left text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                                <th className="px-4 py-3">Role / Request ID</th>
-                                <th className="px-4 py-3">Client</th>
-                                <th className="px-4 py-3">Department</th>
-                                <th className="px-4 py-3">Created Date</th>
-                                <th className="px-4 py-3">Status</th>
-                                <th className="px-4 py-3 text-right">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {reqList.length === 0 ? (
-                                <tr>
-                                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                                        {reqTypeFilter === 'shared'
-                                            ? 'No shared requisitions found.'
-                                            : reqTypeFilter === 'shared_by_me'
-                                                ? 'You have not shared any requisitions with other companies yet.'
-                                                : reqTypeFilter === 'internal'
-                                                    ? 'No internal requisitions found.'
-                                                    : 'No requisitions found matching your search.'}
-                                    </td>
-                                </tr>
-                            ) : (
-                                reqList.map((request) => {
-                                    const outgoingShares = Array.isArray(request.sharedWithTenants) && request.sharedWithTenants.length > 0
-                                        ? request.sharedWithTenants
-                                        : (Array.isArray(request.sharedTenants) ? request.sharedTenants.map((st) => ({
-                                            companyId: st.companyId?._id || st.companyId,
-                                            name: st.tenantName || st.companyId?.name || st.tenantSubdomain || 'Partner Workspace',
-                                            status: st.status || 'Accepted'
-                                        })) : []);
-
-                                    return (
-                                    <tr
-                                        key={request._id}
-                                        className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50"
-                                        onClick={() => navigate(`/ta/view/${request._id}${request.status === 'Approved' || request.status === 'Closed' ? '?tab=applications' : ''}`)}
-                                    >
-                                        <td className="px-4 py-3.5">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <p className="font-semibold text-slate-900">{request.roleDetails?.title || 'No Title'}</p>
-                                                {request.isShared && (
-                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0" title={request.sharedAt ? `Shared by ${request.originCompanyName || 'another workspace'} on ${formatShortDateTime(request.sharedAt)}` : `Shared by ${request.originCompanyName || 'another workspace'}`}>
-                                                        <Share2 size={9} /> From: {request.originCompanyName || request.originCompanySubdomain || 'Partner'}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-[11px] text-slate-500">{request.requestId}</p>
-                                            {!request.isShared && outgoingShares.length > 0 && (
-                                                <div className="mt-1 flex flex-wrap items-center gap-1">
-                                                    <span className="text-[9.5px] font-semibold text-slate-400">Shared with:</span>
-                                                    {outgoingShares.map((st, idx) => (
-                                                        <span
-                                                            key={st.companyId || idx}
-                                                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold border ${
-                                                                st.status === 'Accepted'
-                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                                    : st.status === 'Rejected'
-                                                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                                                        : 'bg-violet-50 text-violet-700 border-violet-200'
-                                                            }`}
-                                                        >
-                                                            {st.name}
-                                                            {st.status ? ` (${st.status})` : ''}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3.5 text-xs text-slate-600">{request.client || 'General'}</td>
-                                        <td className="px-4 py-3.5 text-xs text-slate-600">{request.roleDetails?.department || '—'}</td>
-                                        <td className="px-4 py-3.5 text-xs text-slate-600">{formatShortDate(request.createdAt)}</td>
-                                        <td className="px-4 py-3.5">
-                                            <span className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.16em] ${requestStatusClasses[request.status] || requestStatusClasses.Draft}`}>
-                                                {String(request.status || 'Draft').replaceAll('_', ' ')}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3.5 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    navigate(`/ta/view/${request._id}${request.status === 'Approved' || request.status === 'Closed' ? '?tab=applications' : ''}`);
-                                                }}
-                                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
-                                            >
-                                                View
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                )}
-            </div>
-
-            {/* Pagination Footer */}
-            <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-4 sm:flex-row text-xs">
-                <div className="text-slate-500 font-medium">
-                    Showing <span className="font-bold text-slate-800">{reqList.length ? (reqPage - 1) * reqLimit + 1 : 0}</span> to <span className="font-bold text-slate-800">{Math.min(reqPage * reqLimit, reqTotalRequests)}</span> of <span className="font-bold text-slate-800">{reqTotalRequests}</span> requisitions
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        disabled={reqPage <= 1 || isReqLoading}
-                        onClick={() => setReqPage((prev) => Math.max(1, prev - 1))}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                        Previous
-                    </button>
-
-                    <span className="px-2 font-bold text-slate-700">
-                        Page {reqPage} of {reqTotalPages}
-                    </span>
-
-                    <button
-                        type="button"
-                        disabled={reqPage >= reqTotalPages || isReqLoading}
-                        onClick={() => setReqPage((prev) => Math.min(reqTotalPages, prev + 1))}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                        Next
-                    </button>
-                </div>
-            </div>
-        </SectionCard>
+            ) : null}
+        </div>
     );
 
     const renderClients = () => (
@@ -3802,31 +3633,11 @@ const canShowApplicationsTab = (user) => {
     );
 
     return (
-        <div className="font-ta-body min-h-screen bg-[#f4f5f7] p-4 sm:p-5 lg:p-6">
+        <div className="font-ta-body min-h-screen bg-[#f4f5f7] p-2 sm:p-3">
             {loading ? (
                 <LoadingDashboard />
             ) : (
-                <div className="space-y-5">
-                    <section className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h1 className="font-ta-head text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                                Talent Acquisition Dashboard
-                            </h1>
-                            <p className="mt-0.5 text-[9.5px] text-slate-500">
-                                Requisitions, clients, interviews, candidates, and applications in one workspace.
-                            </p>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => loadDashboard({ silent: true })}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
-                        >
-                            <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
-                            Refresh
-                        </button>
-                    </section>
-
+                <div className="space-y-3">
                     {error ? (
                         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-medium text-rose-700">
                             {error}

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     Calendar, Menu, Download, Mail, ArrowRightLeft, ArrowRight, CheckCircle,
-    ChevronDown, FileText, Upload, Plus, BarChart3, Share2, Trash2
+    ChevronDown, FileText, Globe, Upload, Plus, BarChart3, Share2, Trash2, Building2, Users, Copy
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -67,10 +67,46 @@ const CandidateHeaderToolbar = ({
     roundSummary,
     canDeleteCandidates,
     handleBulkDelete,
-    deletingBulk
+    deletingBulk,
+    isOwner = false,
+    tenantSummary = [],
+    duplicateSummary = null,
+    selectedTenantId = 'All',
+    onSelectTenant,
+    duplicatesOnly = false,
+    onToggleDuplicatesOnly
 }) => {
-    const phaseToggleButtonClass = 'min-w-[84px] rounded-[10px] px-4 py-2.5 text-sm font-semibold transition-all duration-200';
-    const toolbarMenuButtonClass = 'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:bg-slate-50';
+    const [showTenantMenu, setShowTenantMenu] = useState(false);
+    const tenantMenuRef = useRef(null);
+
+    useEffect(() => {
+        if (!showTenantMenu) return;
+        const handleOutside = (e) => {
+            if (tenantMenuRef.current && !tenantMenuRef.current.contains(e.target)) {
+                setShowTenantMenu(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, [showTenantMenu]);
+
+    const showTenantDropdown = isOwner && (
+        tenantSummary.length > 1
+        || duplicateSummary?.allowDuplicateCandidates
+        || (duplicateSummary?.duplicateCandidateCount || 0) > 0
+    );
+    const totalAcrossTenants = tenantSummary.reduce((sum, item) => sum + (Number(item?.totalCandidates) || 0), 0);
+    const duplicateCount = Number(duplicateSummary?.duplicateCandidateCount || 0);
+    const showDuplicateFilter = Boolean(duplicateSummary?.allowDuplicateCandidates || duplicateCount > 0);
+    const selectedTenantObj = tenantSummary.find((t) => String(t.companyId) === String(selectedTenantId));
+    const tenantButtonLabel = duplicatesOnly
+        ? `Duplicates (${duplicateCount})`
+        : selectedTenantObj
+            ? `${selectedTenantObj.name} (${selectedTenantObj.totalCandidates || 0})`
+            : `All Tenants (${totalAcrossTenants})`;
+
+    const phaseToggleButtonClass = 'min-w-[68px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200';
+    const toolbarMenuButtonClass = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition-all duration-200 hover:border-slate-300 hover:bg-slate-50';
     const toolbarMenuItemClass = 'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50';
 
     const scheduledCount = React.useMemo(() => {
@@ -99,14 +135,21 @@ const CandidateHeaderToolbar = ({
         return activePhase === 1 ? (metrics?.interviewScheduled || 0) : activePhase === 2 ? (phase2Metrics?.interviewScheduled || phase2Metrics?.scheduled || 0) : 0;
     }, [filterInterviewRound, activePhase, roundSummary, candidates, metrics, phase2Metrics]);
 
+    const showMiddleReqTabs = Boolean(
+        hiringRequestId
+        && !isLegacyView
+        && typeof navigate === 'function'
+        && (typeof window === 'undefined' || !window.location.pathname.startsWith('/ta/view/'))
+    );
+
     return (
-        <div className="mb-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
+            <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3 xl:flex-1 min-w-0">
                     <div className="min-w-fit">
-                        <h3 className="text-[12px] font-bold uppercase tracking-[0.32em] text-slate-500">Pipeline</h3>
+                        <h3 className="text-[10px] font-bold uppercase tracking-[0.26em] text-slate-500">Pipeline</h3>
                     </div>
-                    <div className="inline-flex w-fit rounded-2xl border border-slate-200 bg-slate-50 p-1 shadow-inner shadow-slate-200/70">
+                    <div className="inline-flex w-fit rounded-xl border border-slate-200 bg-slate-50 p-0.5 shadow-inner shadow-slate-200/70">
                         <button
                             onClick={() => handlePhaseChange(1)}
                             className={`${phaseToggleButtonClass} ${activePhase === 1
@@ -135,60 +178,171 @@ const CandidateHeaderToolbar = ({
                             Phase 3
                         </button>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setPage?.(1);
-                            if (filterInterviewStatus === 'Scheduled' && !filterInterviewRound) {
-                                setFilterStatus('All');
-                                setFilterDecision('All');
-                                setFilterInterviewStatus('All');
-                                setFilterTransferred('All');
-                                setFilterProfileShared(false);
-                                setFilterInterviewRound('');
-                            } else {
-                                setFilterStatus('All');
-                                setFilterDecision('All');
-                                setFilterTransferred('All');
-                                setFilterProfileShared(false);
-                                setFilterInterviewRound('');
-                                setFilterInterviewStatus('Scheduled');
-                            }
-                        }}
-                        className="flex items-center gap-2 rounded-full border border-amber-200/90 bg-amber-50/80 px-3.5 py-1.5 text-xs font-semibold text-amber-900 shadow-2xs transition-all duration-200 hover:bg-amber-100/80 cursor-pointer active:scale-[0.98]"
-                        title="Click to filter candidates with scheduled interviews"
-                    >
-                        <Calendar size={14} className="text-amber-600 stroke-[2.2]" />
-                        <span>Total Interview Scheduled:</span>
-                        <span className="font-extrabold px-2.5 py-0.5 rounded-lg text-xs bg-amber-200/80 text-amber-950 transition-colors">
-                            {scheduledCount}
-                        </span>
-                    </button>
                 </div>
-                <div className="relative flex items-center gap-2">
-                    <div className="relative min-w-34">
+                {showMiddleReqTabs && (
+                    <div className="inline-flex w-fit items-center rounded-xl border border-slate-200/80 bg-slate-100/80 p-0.5 mx-auto shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/ta/view/${hiringRequestId}?tab=overview&returnTo=${encodeURIComponent('/ta?tab=requisitions')}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all hover:bg-white hover:text-blue-600 hover:shadow-2xs cursor-pointer"
+                        >
+                            <FileText size={12} />
+                            <span>Overview</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/ta/view/${hiringRequestId}?tab=${encodeURIComponent('public applications')}&returnTo=${encodeURIComponent('/ta?tab=requisitions')}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all hover:bg-white hover:text-blue-600 hover:shadow-2xs cursor-pointer"
+                        >
+                            <Globe size={12} />
+                            <span>Public Applications</span>
+                        </button>
+                    </div>
+                )}
+                <div className="relative flex items-center gap-2 xl:flex-1 xl:justify-end">
+                    {showTenantDropdown && (
+                        <div className="relative" ref={tenantMenuRef}>
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    setShowCreatedDateSortMenu(false);
+                                    setShowToolbarMenu(false);
+                                    setShowTenantMenu((prev) => !prev);
+                                }}
+                                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-xs outline-none transition cursor-pointer ${
+                                    duplicatesOnly
+                                        ? 'border-amber-300 bg-amber-50 text-amber-800'
+                                        : selectedTenantId !== 'All'
+                                            ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                                title="Filter by Tenant Sourcing"
+                            >
+                                <Building2 size={13} className={selectedTenantId !== 'All' ? 'text-indigo-600' : 'text-slate-500'} />
+                                <span className="max-w-36 truncate">{tenantButtonLabel}</span>
+                                <ChevronDown size={13} className={`text-slate-400 transition-transform ${showTenantMenu ? 'rotate-180' : ''}`} />
+                            </button>
+                            {showTenantMenu && (
+                                <div
+                                    className="absolute right-0 top-10 z-20 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-200/70"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                        Tenant Sourcing
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (duplicatesOnly) onToggleDuplicatesOnly?.();
+                                            onSelectTenant?.('All');
+                                            setShowTenantMenu(false);
+                                        }}
+                                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                            selectedTenantId === 'All' && !duplicatesOnly
+                                                ? 'bg-slate-900 text-white'
+                                                : 'text-slate-700 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        <span className="flex items-center gap-1.5">
+                                            <Users size={12} />
+                                            All Tenants
+                                        </span>
+                                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                            selectedTenantId === 'All' && !duplicatesOnly
+                                                ? 'bg-white/20 text-white'
+                                                : 'bg-slate-100 text-slate-700'
+                                        }`}>
+                                            {totalAcrossTenants}
+                                        </span>
+                                    </button>
+                                    {tenantSummary.map((tenant) => {
+                                        const isSelected = !duplicatesOnly && String(selectedTenantId) === String(tenant.companyId);
+                                        return (
+                                            <button
+                                                key={tenant.companyId}
+                                                type="button"
+                                                onClick={() => {
+                                                    if (duplicatesOnly) onToggleDuplicatesOnly?.();
+                                                    onSelectTenant?.(isSelected ? 'All' : tenant.companyId);
+                                                    setShowTenantMenu(false);
+                                                }}
+                                                className={`mt-0.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                                    isSelected
+                                                        ? 'bg-indigo-600 text-white'
+                                                        : 'text-slate-700 hover:bg-indigo-50/60'
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-1.5 min-w-0">
+                                                    <span className="truncate">{tenant.name}</span>
+                                                    {tenant.isOwner && (
+                                                        <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                                            isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                                                        }`}>
+                                                            Owner
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                                    isSelected ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700'
+                                                }`}>
+                                                    {tenant.totalCandidates || 0}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                    {showDuplicateFilter && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                onToggleDuplicatesOnly?.();
+                                                setShowTenantMenu(false);
+                                            }}
+                                            className={`mt-1 flex w-full items-center justify-between rounded-lg border-t border-slate-100 px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                                duplicatesOnly
+                                                    ? 'bg-amber-600 text-white'
+                                                    : 'text-amber-800 hover:bg-amber-50'
+                                            }`}
+                                        >
+                                            <span className="flex items-center gap-1.5">
+                                                <Copy size={12} />
+                                                Duplicate Entries
+                                            </span>
+                                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                                duplicatesOnly ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
+                                            }`}>
+                                                {duplicateCount}
+                                            </span>
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <div className="relative min-w-28">
                         <button
                             type="button"
                             data-created-sort-trigger="true"
                             onClick={(event) => {
                                 event.stopPropagation();
+                                setShowTenantMenu(false);
                                 setShowToolbarMenu(false);
                                 setShowCreatedDateSortMenu((prev) => !prev);
                             }}
-                            className={`flex w-full items-center justify-between rounded-xl border bg-white px-3 py-2.5 text-sm font-medium shadow-sm outline-none transition focus:ring-2 focus:ring-blue-500 ${createdDatePreset
+                            className={`flex w-full items-center justify-between rounded-lg border bg-white px-2.5 py-1.5 text-xs font-medium shadow-xs outline-none transition focus:ring-2 focus:ring-blue-500 ${createdDatePreset
                                 ? 'border-blue-200 text-blue-700'
                                 : 'border-slate-200 text-slate-600'
                                 }`}
                         >
                             <span className="truncate">{getCreatedDatePresetLabel(createdDatePreset)}</span>
-                            <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${showCreatedDateSortMenu ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <svg className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${showCreatedDateSortMenu ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                 <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z" clipRule="evenodd" />
                             </svg>
                         </button>
                         {showCreatedDateSortMenu && (
                             <div
                                 data-created-sort-panel="true"
-                                className={`absolute right-0 top-14 z-30 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 pr-3 shadow-xl shadow-slate-200/70 ${createdDatePreset === 'custom'
+                                className={`absolute right-0 top-10 z-20 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 pr-3 shadow-xl shadow-slate-200/70 ${createdDatePreset === 'custom'
                                     ? 'w-[min(18.5rem,calc(100vw-2rem))]'
                                     : 'w-48'
                                     }`}
@@ -270,6 +424,7 @@ const CandidateHeaderToolbar = ({
                         onClick={(event) => {
                             event.stopPropagation();
                             event.preventDefault();
+                            setShowTenantMenu(false);
                             setShowCreatedDateSortMenu(false);
                             setShowToolbarMenu(prev => !prev);
                         }}
@@ -283,7 +438,7 @@ const CandidateHeaderToolbar = ({
                     {showToolbarMenu && (
                         <div
                             data-toolbar-menu-content="true"
-                            className="absolute right-0 top-14 z-30 w-70 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70"
+                            className="absolute right-0 top-10 z-20 w-70 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70"
                             onClick={(event) => event.stopPropagation()}
                         >
                             <div className="mb-2 px-3 pt-1 text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400">

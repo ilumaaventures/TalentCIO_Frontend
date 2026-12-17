@@ -102,29 +102,29 @@ const CandidateFilters = ({
     };
 
     return (
-        <div className="scrollbar-hide bg-white p-4 rounded-xl border border-slate-200 overflow-x-auto">
-            <div className="flex flex-nowrap gap-4 items-end min-w-max">
+        <div className="bg-white px-3 py-2 rounded-xl border border-slate-200 w-full overflow-x-auto">
+            <div className="flex flex-nowrap gap-2.5 items-end min-w-max">
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Candidate Name</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Candidate Name</label>
                     <div className="relative">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                             type="text"
                             value={candidateNameSearch}
                             onChange={(e) => setCandidateNameSearch(e.target.value)}
                             placeholder="Search candidate name"
-                            className="pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-52"
+                            className="pl-7 pr-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-52"
                         />
                     </div>
                 </div>
 
                 {activePhase === 1 && (
                     <div className="shrink-0">
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status</label>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Status</label>
                         <select
                             value={filterStatus}
                             onChange={(e) => setFilterStatus(e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                            className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="All">All</option>
                             <option value="Interested">Relevant</option>
@@ -137,11 +137,11 @@ const CandidateFilters = ({
                     </div>
                 )}
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Decision</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Decision</label>
                     <select
                         value={filterDecision}
                         onChange={(e) => setFilterDecision(e.target.value)}
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                        className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
                     >
                         <option value="All">All</option>
                         {activePhase === 1 && (
@@ -173,11 +173,11 @@ const CandidateFilters = ({
                     </select>
                 </div>
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Interviews</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Interviews</label>
                     <select
                         value={filterInterviewStatus}
                         onChange={(e) => setFilterInterviewStatus(e.target.value)}
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-34"
+                        className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-34"
                     >
                         {interviewFilterOptions.map((option) => (
                             <option key={option.value} value={option.value}>
@@ -188,11 +188,11 @@ const CandidateFilters = ({
                 </div>
                 {([1, 2].includes(activePhase)) && (
                     <div className="shrink-0">
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Interview Round</label>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Interview Round</label>
                         <select
                             value={filterInterviewRound}
                             onChange={(e) => setFilterInterviewRound(e.target.value)}
-                            className={`px-2.5 py-1.5 border rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-36 transition-colors ${filterInterviewRound
+                            className={`px-2.5 py-1 border rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-36 transition-colors ${filterInterviewRound
                                 ? 'border-red-500 bg-red-50 text-red-700 font-bold'
                                 : 'border-slate-300'
                                 }`}
@@ -208,11 +208,11 @@ const CandidateFilters = ({
                 )}
                 {Boolean(filterInterviewRound && filterInterviewRound.trim() !== '') && (
                     <div className="shrink-0">
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Dynamic Stages</label>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Dynamic Stages</label>
                         <select
                             value={filterDynamicStage}
                             onChange={(e) => setFilterDynamicStage(e.target.value)}
-                            className="px-2.5 py-1.5 border border-indigo-300 bg-indigo-50/50 rounded-lg text-xs font-semibold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500 min-w-44 transition-colors"
+                            className="px-2.5 py-1 border border-indigo-300 bg-indigo-50/50 rounded-lg text-xs font-semibold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500 min-w-44 transition-colors"
                         >
                             <option value="All">All Dynamic Stages</option>
                             {availableRoundOptions.map((roundName) => (
@@ -229,11 +229,11 @@ const CandidateFilters = ({
                     </div>
                 )}
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Avg Rating</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Min Avg Rating</label>
                     <select
                         value={filterRating}
                         onChange={(e) => setFilterRating(e.target.value)}
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-30"
+                        className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-30"
                     >
                         <option value="All">All</option>
                         <option value="9">9+ (Excellent)</option>
@@ -283,11 +283,11 @@ const CandidateFilters = ({
                     widthClass="w-44"
                 />
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Upload Type</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Upload Type</label>
                     <select
                         value={filterUploadType}
                         onChange={(e) => setFilterUploadType(e.target.value)}
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32"
+                        className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32"
                     >
                         <option value="All">All</option>
                         <option value="CV">CV</option>
@@ -296,11 +296,11 @@ const CandidateFilters = ({
                 </div>
                 {!isLegacyView && candidates.some(c => c.isTransferred) && (
                     <div className="shrink-0">
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Origin</label>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Origin</label>
                         <select
                             value={filterTransferred}
                             onChange={(e) => setFilterTransferred(e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32"
+                            className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32"
                         >
                             <option value="All">All Origins</option>
                             <option value="New">New Applications</option>
@@ -309,18 +309,18 @@ const CandidateFilters = ({
                     </div>
                 )}
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Experience (Yrs)</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Min Experience (Yrs)</label>
                     <input
                         type="number"
                         min="0"
                         placeholder="e.g. 2"
                         value={filterExperience}
                         onChange={(e) => setFilterExperience(e.target.value)}
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-28"
+                        className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-28"
                     />
                 </div>
                 <div className="shrink-0">
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Date Filter</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Date Filter</label>
                     <select
                         value={dateFilterField || ''}
                         onChange={(e) => {
@@ -333,7 +333,7 @@ const CandidateFilters = ({
                                 setDateTo?.('');
                             }
                         }}
-                        className="w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none transition focus:ring-2 focus:ring-blue-500"
+                        className="w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none transition focus:ring-2 focus:ring-blue-500"
                     >
                         {dateFilterFieldOptions.map((option) => (
                             <option key={option.value} value={option.value}>
@@ -345,7 +345,7 @@ const CandidateFilters = ({
                 {Boolean(dateFilterField) && (
                     <>
                         <div className="shrink-0">
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">From</label>
+                            <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">From</label>
                             <input
                                 type="date"
                                 value={dateFrom || ''}
@@ -354,11 +354,11 @@ const CandidateFilters = ({
                                     setCreatedDatePreset?.('custom');
                                 }}
                                 max={dateTo || undefined}
-                                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32 bg-white"
+                                className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32 bg-white"
                             />
                         </div>
                         <div className="shrink-0">
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">To</label>
+                            <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">To</label>
                             <input
                                 type="date"
                                 value={dateTo || ''}
@@ -367,7 +367,7 @@ const CandidateFilters = ({
                                     setCreatedDatePreset?.('custom');
                                 }}
                                 min={dateFrom || undefined}
-                                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32 bg-white"
+                                className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-32 bg-white"
                             />
                         </div>
                     </>
@@ -376,7 +376,7 @@ const CandidateFilters = ({
                     <button
                         type="button"
                         onClick={handleClearAllFilters}
-                        className="px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-lg transition-colors mb-0.5 font-medium"
+                        className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg transition-colors mb-0.5 font-medium"
                     >
                         Clear Filters
                     </button>

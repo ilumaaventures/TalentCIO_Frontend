@@ -77,7 +77,7 @@ const EditableBadge = ({
     };
 
     return (
-        <div className="absolute top-2 right-2 z-30" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute top-1.5 right-1.5 z-10" onClick={(e) => e.stopPropagation()}>
             {config.visible ? (
                 <button
                     type="button"

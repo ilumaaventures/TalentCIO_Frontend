@@ -1,9 +1,15 @@
 import React from 'react';
-import { Upload, ArrowUpDown, ArrowUp, ArrowDown, Calendar } from 'lucide-react';
+import { Upload, ArrowUpDown, ArrowUp, ArrowDown, Calendar, MessageSquare, Share2, Mail } from 'lucide-react';
 import CandidateTableRow from './CandidateTableRow';
 import Skeleton from '@/components/ui/Skeleton';
 
 const CandidateTable = ({
+    hiringRequestId,
+    navigate,
+    openMassInterviewModal,
+    openFeedbackModal,
+    openMassMailModal,
+    canMassMail,
     candidates,
     structuralPhase1Candidates,
     cardMetrics,
@@ -215,7 +221,59 @@ const CandidateTable = ({
                     Showing <span className="font-bold text-slate-900">{(usesBackendPagination ? serverResultCount : activeList.length) > 0 ? (page - 1) * itemsPerPage + 1 : 0}</span> to <span className="font-bold text-slate-900">{Math.min(page * itemsPerPage, usesBackendPagination ? serverResultCount : activeList.length)}</span> of <span className="font-bold text-slate-900">{usesBackendPagination ? serverResultCount : activeList.length}</span> entries
                 </div>
 
-                {activeRoundStats ? (
+                {selectedCandidateIds?.length > 0 && !isLegacyView ? (
+                    <div className="flex flex-wrap items-center gap-1.5 self-center">
+                        <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                            {selectedCandidateIds.length} selected
+                        </span>
+                        {canEditCandidates && openMassInterviewModal && (
+                            <button
+                                type="button"
+                                onClick={openMassInterviewModal}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                            >
+                                <Calendar size={12} />
+                                <span>Schedule Interview</span>
+                            </button>
+                        )}
+                        {(canViewCandidateDetails || canEditCandidates) && openFeedbackModal && (
+                            <button
+                                type="button"
+                                onClick={openFeedbackModal}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
+                            >
+                                <MessageSquare size={12} />
+                                <span>Give Interview Feedback</span>
+                            </button>
+                        )}
+                        {(Number(activePhase) === 1 || Number(activePhase) === 2) && navigate && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const targetCandidateId = selectedCandidateIds[0];
+                                    const targetReqId = hiringRequestId || 'all';
+                                    navigate(`/ta/hiring-request/${targetReqId}/candidate/${targetCandidateId}/share-client?candidateIds=${selectedCandidateIds.join(',')}`, {
+                                        state: { selectedCandidateIds }
+                                    });
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-100 transition cursor-pointer"
+                            >
+                                <Share2 size={12} />
+                                <span>Share Profile</span>
+                            </button>
+                        )}
+                        {canMassMail && openMassMailModal && (
+                            <button
+                                type="button"
+                                onClick={openMassMailModal}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                            >
+                                <Mail size={12} />
+                                <span>Send Mail to Candidate</span>
+                            </button>
+                        )}
+                    </div>
+                ) : activeRoundStats ? (
                     <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700 self-center">
                         <div
                             onClick={() => setFilterInterviewStatus?.('All')}

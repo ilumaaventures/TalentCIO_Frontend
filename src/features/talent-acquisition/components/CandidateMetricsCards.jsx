@@ -325,14 +325,14 @@ const CandidateMetricsCards = ({
                                 <div
                                     key={node}
                                     onClick={card.onClick}
-                                    className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px] ${card.isActive ? 'bg-slate-50' : ''}`}
+                                    className={`bg-white border border-slate-200 border-b-[3px] rounded-lg ${colorClasses[0]} shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${card.isActive ? 'bg-slate-50' : ''}`}
                                 >
                                     {(card.badge || card.id === 'interested' || card.label === 'Relevant') && (
                                         <EditableBadge defaultText={card.badge || 'R0'} />
                                     )}
-                                    <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
-                                    <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
-                                    <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
+                                    <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{card.value}</span>
+                                    <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
+                                    <Icon className={`absolute -right-1.5 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
                                 </div>
                             );
                         }
@@ -351,16 +351,16 @@ const CandidateMetricsCards = ({
                                         setFilterInterviewRound(node);
                                     }
                                 }}
-                                className={`bg-white border border-slate-200 border-b-4 border-b-amber-500 shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
+                                className={`bg-white border border-slate-200 border-b-[3px] rounded-lg border-b-amber-500 shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
                             >
                                 {node && (
-                                    <span className="absolute top-2 right-2 text-[10px] font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/80 z-20 shadow-2xs uppercase">
+                                    <span className="absolute top-1.5 right-1.5 text-[9px] font-extrabold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200/80 z-10 shadow-2xs uppercase">
                                         {node}
                                     </span>
                                 )}
-                                <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{stats.shortlisted}</span>
-                                <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{node}</span>
-                                <Clock className="absolute -right-2 top-1/2 -translate-y-1/2 text-amber-600 opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10" />
+                                <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{stats.shortlisted}</span>
+                                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{node}</span>
+                                <Clock className="absolute -right-1.5 top-1/2 -translate-y-1/2 text-amber-600 opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10" />
                             </div>
                         );
                     })}
@@ -372,14 +372,14 @@ const CandidateMetricsCards = ({
                             <div
                                 key={`dyn-${idx}`}
                                 onClick={card.onClick}
-                                className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px]`}
+                                className={`bg-white border border-slate-200 border-b-[3px] rounded-lg ${colorClasses[0]} shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px]`}
                             >
                                 {(card.badge || card.id === 'interested' || card.label === 'Relevant') && (
                                     <EditableBadge defaultText={card.badge || 'R0'} />
                                 )}
-                                <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
-                                <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
-                                <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
+                                <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{card.value}</span>
+                                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
+                                <Icon className={`absolute -right-1.5 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
                             </div>
                         );
                     })}
@@ -500,11 +500,11 @@ const CandidateMetricsCards = ({
                                 <div
                                     key={node}
                                     onClick={card.onClick}
-                                    className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px] ${card.isActive ? 'bg-slate-50' : ''}`}
+                                    className={`bg-white border border-slate-200 border-b-[3px] rounded-lg ${colorClasses[0]} shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${card.isActive ? 'bg-slate-50' : ''}`}
                                 >
-                                    <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
-                                    <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
-                                    <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
+                                    <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{card.value}</span>
+                                    <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
+                                    <Icon className={`absolute -right-1.5 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
                                 </div>
                             );
                         }
@@ -523,16 +523,16 @@ const CandidateMetricsCards = ({
                                         setFilterInterviewRound(node);
                                     }
                                 }}
-                                className={`bg-white border border-slate-200 border-b-4 border-b-amber-500 shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
+                                className={`bg-white border border-slate-200 border-b-[3px] rounded-lg border-b-amber-500 shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px] ${isCurrentActive ? 'bg-amber-50/40 ring-2 ring-amber-500/30' : ''}`}
                             >
                                 {node && (
-                                    <span className="absolute top-2 right-2 text-[10px] font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/80 z-20 shadow-2xs uppercase">
+                                    <span className="absolute top-1.5 right-1.5 text-[9px] font-extrabold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200/80 z-10 shadow-2xs uppercase">
                                         {node}
                                     </span>
                                 )}
-                                <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{stats.shortlisted}</span>
-                                <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{node}</span>
-                                <Clock className="absolute -right-2 top-1/2 -translate-y-1/2 text-amber-600 opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10" />
+                                <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{stats.shortlisted}</span>
+                                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{node}</span>
+                                <Clock className="absolute -right-1.5 top-1/2 -translate-y-1/2 text-amber-600 opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10" />
                             </div>
                         );
                     })}
@@ -544,11 +544,11 @@ const CandidateMetricsCards = ({
                             <div
                                 key={`dyn-${idx}`}
                                 onClick={card.onClick}
-                                className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[130px]`}
+                                className={`bg-white border border-slate-200 border-b-[3px] rounded-lg ${colorClasses[0]} shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] flex-1 min-w-[120px]`}
                             >
-                                <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
-                                <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
-                                <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
+                                <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{card.value}</span>
+                                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
+                                <Icon className={`absolute -right-1.5 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
                             </div>
                         );
                     })}
@@ -636,7 +636,7 @@ const CandidateMetricsCards = ({
         const gridCols = selectedCandidateId ? 'grid-cols-1 md:grid-cols-2' : `grid-cols-2 lg:grid-cols-${Math.min(allCards.length, 6)}`;
 
         return (
-            <div className={`grid ${gridCols} gap-4`}>
+            <div className={`grid ${gridCols} gap-2.5`}>
                 {allCards.map((card, idx) => {
                     const Icon = card.icon;
                     const colorClasses = (colorMap[card.color] || colorMap.blue).split(' ');
@@ -645,11 +645,11 @@ const CandidateMetricsCards = ({
                         <div
                             key={idx}
                             onClick={card.onClick}
-                            className={`bg-white border border-slate-200 border-b-4 ${colorClasses[0]} shadow-sm p-4 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] ${card.isActive ? 'bg-slate-50' : ''}`}
+                            className={`bg-white border border-slate-200 border-b-[3px] rounded-lg ${colorClasses[0]} shadow-xs px-3 py-2 relative overflow-hidden group hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98] ${card.isActive ? 'bg-slate-50' : ''}`}
                         >
-                            <span className="block text-[32px] font-light text-slate-800 leading-none mb-2 relative z-10">{card.value}</span>
-                            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
-                            <Icon className={`absolute -right-2 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-16 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
+                            <span className="block text-2xl font-light text-slate-800 leading-none mb-1 relative z-10">{card.value}</span>
+                            <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide relative z-10">{card.label}</span>
+                            <Icon className={`absolute -right-1.5 top-1/2 -translate-y-1/2 ${colorClasses[1]} opacity-[0.08] size-11 transition-transform group-hover:scale-110 group-hover:opacity-10`} />
                         </div>
                     );
                 })}

@@ -61,7 +61,7 @@ const RichTextEditor = ({
     disabled = false
 }) => {
     const editorRef = useRef(null);
-    const lastValueRef = useRef(value);
+    const lastValueRef = useRef(null);
     const [viewMode, setViewMode] = useState('visual'); // 'visual' | 'source'
     const [activeFormats, setActiveFormats] = useState({
         bold: false,

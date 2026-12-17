@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Bell, Briefcase, Calendar, ChevronRight, Clock, FileText, Megaphone, Settings, Shield, ShieldCheck, User, Plus, Sun, Moon, Sunrise, Timer, Search, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Bell, Briefcase, Building, Calendar, ChevronRight, Clock, FileText, Megaphone, RefreshCw, Settings, Shield, ShieldCheck, User, Plus, Sun, Moon, Sunrise, Timer, Search, Sparkles } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, isPast, isToday } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -162,8 +162,14 @@ const getPageMetadata = (pathname) => {
     if (pathname === '/talent' || pathname.startsWith('/talent/')) {
         return { title: 'Talent Card', subtitle: 'Talent profiles & competencies' };
     }
+    if (pathname.startsWith('/ta/view/')) {
+        return { title: 'Requisition Details', subtitle: 'Loading...', back: '/ta/clients', backLabel: 'Talent Acquisition' };
+    }
     if (pathname === '/ta' || pathname.startsWith('/ta/')) {
-        return { title: 'Talent Acquisition', subtitle: 'Recruitment & candidate pipeline' };
+        return {
+            title: 'Talent Acquisition Dashboard',
+            subtitle: 'Requisitions, clients, interviews, candidates, and applications in one workspace.'
+        };
     }
     if (pathname === '/recruitment' || pathname.startsWith('/recruitment/')) {
         const bucketMatch = pathname.match(/^\/recruitment\/positions\/([^/]+)\/bucket\/?$/);
@@ -224,6 +230,7 @@ const Topbar = ({ toggleSidebar }) => {
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const [showSubmitClaimModal, setShowSubmitClaimModal] = useState(false);
     const [bucketCounts, setBucketCounts] = useState(null);
+    const [hiringRequestTopbar, setHiringRequestTopbar] = useState(null);
 
     const dropdownRef = useRef(null);
     const profileMenuRef = useRef(null);
@@ -242,6 +249,7 @@ const Topbar = ({ toggleSidebar }) => {
     const isAnnouncementsPage = location.pathname === '/announcements';
     const isEssPage = location.pathname === '/ess' || location.pathname.startsWith('/ess');
     const isCrmPage = location.pathname === '/crm' || location.pathname.startsWith('/crm');
+    const isTalentAcquisitionPage = location.pathname === '/ta' || location.pathname.startsWith('/ta/');
     const profileTabs = [
         { id: 'personal', label: 'Personal', icon: User },
         { id: 'employment', label: 'Employment History', icon: Briefcase },
@@ -274,6 +282,12 @@ const Topbar = ({ toggleSidebar }) => {
         const handleBucketCounts = (e) => setBucketCounts(e.detail || null);
         window.addEventListener('recruitment:bucket-counts', handleBucketCounts);
         return () => window.removeEventListener('recruitment:bucket-counts', handleBucketCounts);
+    }, []);
+
+    useEffect(() => {
+        const handleHiringRequestTopbar = (e) => setHiringRequestTopbar(e.detail || null);
+        window.addEventListener('ta:hiring-request-topbar', handleHiringRequestTopbar);
+        return () => window.removeEventListener('ta:hiring-request-topbar', handleHiringRequestTopbar);
     }, []);
 
     useEffect(() => {
@@ -543,7 +557,7 @@ const Topbar = ({ toggleSidebar }) => {
                 }
             `}</style>
             <div className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center justify-between px-4 fixed top-0 right-0 left-0 md:left-52 z-30 shadow-xs transition-all duration-300">
-                <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-2 sm:gap-4 min-w-0 md:flex-1">
                     <button
                         onClick={toggleSidebar}
                         className="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-md transition-colors shrink-0"
@@ -563,6 +577,45 @@ const Topbar = ({ toggleSidebar }) => {
                     {(() => {
                         if (location.pathname === '/ess') {
                             return <GreetingMeta user={user} />;
+                        }
+                        if (location.pathname.startsWith('/ta/view/') && hiringRequestTopbar) {
+                            return (
+                                <div className="hidden md:flex items-center gap-3 min-w-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate(hiringRequestTopbar.backPath || '/ta/clients')}
+                                        className="p-2 hover:bg-slate-100/80 rounded-full text-slate-500 hover:text-slate-700 transition-all duration-200 group shrink-0 cursor-pointer"
+                                        aria-label="Go back"
+                                        title="Go back"
+                                    >
+                                        <ArrowLeft size={18} className="group-hover:-translate-x-0.5 transition-transform" />
+                                    </button>
+                                    <div className="flex flex-col min-w-0">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <h1 className="text-sm font-bold text-slate-900 leading-tight truncate max-w-[260px] lg:max-w-[360px]">
+                                                {hiringRequestTopbar.title}
+                                            </h1>
+                                            {hiringRequestTopbar.isShared && (
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                                                    Shared
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium leading-none mt-1">
+                                            <span className="flex items-center gap-1 truncate">
+                                                <Building size={10} className="shrink-0" />
+                                                {hiringRequestTopbar.department || '-'}
+                                            </span>
+                                            {hiringRequestTopbar.requestCode && (
+                                                <>
+                                                    <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0" />
+                                                    <span className="shrink-0">{hiringRequestTopbar.requestCode}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
                         }
                         const pageInfo = getPageMetadata(location.pathname);
                         if (!pageInfo) return null;
@@ -593,9 +646,41 @@ const Topbar = ({ toggleSidebar }) => {
                     })()}
                 </div>
 
-                <div className="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
+                {location.pathname.startsWith('/ta/view/') && hiringRequestTopbar?.availableTabs?.length > 0 && (
+                    <div className="hidden md:flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 mx-auto shrink-0">
+                        {hiringRequestTopbar.availableTabs.map((tab) => (
+                            <button
+                                key={tab}
+                                type="button"
+                                onClick={() => window.dispatchEvent(new CustomEvent('ta:hiring-request-tab-change', { detail: tab }))}
+                                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 capitalize cursor-pointer ${
+                                    hiringRequestTopbar.activeTab === tab
+                                        ? 'bg-white text-blue-600 shadow-sm ring-1 ring-black/5'
+                                        : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
+                                }`}
+                            >
+                                {tab}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                <div className="flex items-center gap-1.5 sm:gap-3 ml-auto md:ml-0 md:flex-1 md:justify-end shrink-0">
                     {/* Live Clock Ticker - Visible Everywhere on Navbar */}
                     <LiveClock />
+
+                    {/* Quick Action - Only on /ta */}
+                    {location.pathname === '/ta' && (
+                        <button
+                            type="button"
+                            onClick={() => window.dispatchEvent(new CustomEvent('ta:dashboard-refresh'))}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 cursor-pointer"
+                            title="Refresh Talent Acquisition Dashboard"
+                        >
+                            <RefreshCw size={12} />
+                            <span className="hidden sm:inline">Refresh</span>
+                        </button>
+                    )}
 
                     {/* Quick Action - Only on /recruitment */}
                     {(location.pathname === '/recruitment' || location.pathname === '/recruitment/') && (
@@ -677,20 +762,22 @@ const Topbar = ({ toggleSidebar }) => {
                         </div>
                     )}
 
-                    <div className="hidden lg:flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-2 py-1.5">
-                        <button
-                            type="button"
-                            onClick={() => navigate('/announcements')}
-                            className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                isAnnouncementsPage
-                                    ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200'
-                                    : 'text-slate-600 hover:bg-white hover:text-slate-800'
-                            }`}
-                        >
-                            <Megaphone size={14} />
-                            <span>Announcements</span>
-                        </button>
-                    </div>
+                    {!isTalentAcquisitionPage && (
+                        <div className="hidden lg:flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-2 py-1.5">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/announcements')}
+                                className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                    isAnnouncementsPage
+                                        ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200'
+                                        : 'text-slate-600 hover:bg-white hover:text-slate-800'
+                                }`}
+                            >
+                                <Megaphone size={14} />
+                                <span>Announcements</span>
+                            </button>
+                        </div>
+                    )}
                     {isRolesPage && (
                         <button
                             type="button"
