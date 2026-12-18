@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import Skeleton from '@/components/ui/Skeleton';
 import BulkCandidateImport from '@/features/talent-acquisition/components/BulkCandidateImport';
 import BulkResumeImport from '@/features/talent-acquisition/components/BulkResumeImport';
+import UploadLogoResumeModal from '@/features/talent-acquisition/components/UploadLogoResumeModal';
 import { ProfileReviewModal } from '@/features/talent-acquisition/components/PublicApplicationsView';
 import MassMailModal from '@/features/talent-acquisition/components/MassMailModal';
 import BulkTransferModal from '@/features/talent-acquisition/components/BulkTransferModal';
@@ -190,6 +191,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [activePhase, setActivePhase] = useState(initialPhase);
     const [showBulkImport, setShowBulkImport] = useState(false);
     const [showBulkResumeImport, setShowBulkResumeImport] = useState(false);
+    const [showLogoResumeModal, setShowLogoResumeModal] = useState(false);
     const [profileTarget, setProfileTarget] = useState(null);
     const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
     const [showMassMailModal, setShowMassMailModal] = useState(false);
@@ -278,6 +280,16 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         || (candidate?.phase2InterviewStatus && candidate?.phase2InterviewStatus !== 'None')
         || Boolean(candidate?.phase2InterviewerFeedback)
     ), []);
+
+    const selectedCandidatesForLogo = useMemo(
+        () => candidates.filter((c) => selectedCandidateIds.includes(c._id)),
+        [candidates, selectedCandidateIds]
+    );
+    const canUploadLogoResumes = Boolean(
+        canEditCandidates
+        && selectedCandidatesForLogo.length > 0
+        && selectedCandidatesForLogo.every((c) => c.status === 'Interested')
+    );
 
     const handleSelectCandidate = (candId) => {
         if (!canViewCandidateDetails) {
@@ -1611,6 +1623,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 navigate={navigate}
                 canCreateCandidates={canCreateCandidates}
                 setShowBulkResumeImport={setShowBulkResumeImport}
+                canUploadLogoResumes={canUploadLogoResumes}
+                openLogoResumeModal={() => setShowLogoResumeModal(true)}
                 canImportCandidates={canImportCandidates}
                 setShowBulkImport={setShowBulkImport}
                 hiringRequestId={hiringRequestId}
@@ -1827,6 +1841,15 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                     isOpen={showBulkResumeImport}
                     onClose={() => setShowBulkResumeImport(false)}
                     onImportSuccess={fetchCandidates}
+                />
+            )}
+
+            {showLogoResumeModal && (
+                <UploadLogoResumeModal
+                    isOpen={showLogoResumeModal}
+                    onClose={() => setShowLogoResumeModal(false)}
+                    candidates={selectedCandidatesForLogo}
+                    onSuccess={() => fetchCandidates(true)}
                 />
             )}
 

@@ -44,6 +44,7 @@ const CandidateSidePanel = ({
     const [loadingCandidate, setLoadingCandidate] = useState(false);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [isDeletingResume, setIsDeletingResume] = useState(false);
+    const [resumeTab, setResumeTab] = useState('original'); // 'original' | 'logo'
 
     // Resume Preview state
     const [previewLoading, setPreviewLoading] = useState(false);
@@ -58,6 +59,7 @@ const CandidateSidePanel = ({
     const listCandidate = listIndex >= 0 ? candidates[listIndex] : null;
 
     useEffect(() => {
+        setResumeTab('original');
         if (!selectedCandidateId) {
             setFetchedCandidate(null);
             return;
@@ -89,14 +91,18 @@ const CandidateSidePanel = ({
         ? fetchedCandidate
         : listCandidate;
 
-    const resolvedResumeUrl = candidate?.resumeUrl
+    const originalResumeUrl = candidate?.resumeUrl
         || candidate?.publicApplication?.resumeUrl
         || candidate?.applicantId?.resumeUrl
         || '';
+    const logoResumeUrl = candidate?.logoResumeUrl || '';
+    const hasLogoResume = Boolean(logoResumeUrl && String(logoResumeUrl).startsWith('http'));
+    const activeResumeTab = resumeTab === 'logo' && hasLogoResume ? 'logo' : 'original';
+    const resolvedResumeUrl = activeResumeTab === 'logo' ? logoResumeUrl : originalResumeUrl;
     const hasResume = Boolean(resolvedResumeUrl && String(resolvedResumeUrl).startsWith('http'));
     const resumeFileName = useMemo(
-        () => candidate?.resumeFileName || extractResumeFileName(resolvedResumeUrl, `${candidate?.candidateName || 'Candidate'}_Resume`),
-        [candidate?.resumeFileName, candidate?.candidateName, resolvedResumeUrl]
+        () => (activeResumeTab === 'original' ? candidate?.resumeFileName : '') || extractResumeFileName(resolvedResumeUrl, `${candidate?.candidateName || 'Candidate'}_${activeResumeTab === 'logo' ? 'Logo_' : ''}Resume`),
+        [activeResumeTab, candidate?.resumeFileName, candidate?.candidateName, resolvedResumeUrl]
     );
 
     const statusBadgeText = useMemo(() => {
@@ -241,20 +247,27 @@ const CandidateSidePanel = ({
 
     const handleDeleteResume = async () => {
         if (!candidate || !hasResume) return;
-        if (!window.confirm('Are you sure you want to delete this resume?')) return;
+        const isLogo = activeResumeTab === 'logo';
+        if (!window.confirm(`Are you sure you want to delete this ${isLogo ? 'logo ' : ''}resume?`)) return;
         try {
             setIsDeletingResume(true);
-            await api.put(`/ta/candidates/${candidate._id}`, {
-                resumeUrl: '',
-                resumePublicId: ''
-            });
-            setFetchedCandidate((prev) => (prev ? { ...prev, resumeUrl: '', resumePublicId: '' } : prev));
-            setPreviewUrl('');
-            setPreviewMode('empty');
+            if (isLogo) {
+                await api.delete(`/ta/candidates/${candidate._id}/logo-resume`);
+                setFetchedCandidate((prev) => (prev ? { ...prev, logoResumeUrl: '', logoResumePublicId: '' } : prev));
+                setResumeTab('original');
+            } else {
+                await api.put(`/ta/candidates/${candidate._id}`, {
+                    resumeUrl: '',
+                    resumePublicId: ''
+                });
+                setFetchedCandidate((prev) => (prev ? { ...prev, resumeUrl: '', resumePublicId: '' } : prev));
+                setPreviewUrl('');
+                setPreviewMode('empty');
+            }
             if (typeof fetchCandidates === 'function') {
                 await fetchCandidates(true);
             }
-            toast.success('Resume deleted successfully');
+            toast.success(`${isLogo ? 'Logo resume' : 'Resume'} deleted successfully`);
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to delete resume');
         } finally {
@@ -376,8 +389,32 @@ const CandidateSidePanel = ({
 
             {/* Resume Document Viewer */}
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col flex-1 min-h-0">
-                <div className="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between bg-slate-50 text-[11px] shrink-0">
-                    <span className="font-semibold text-slate-700 truncate">{resumeFileName}</span>
+                <div className="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50 text-[11px] shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                        {hasLogoResume && (
+                            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setResumeTab('original')}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                                        activeResumeTab === 'original' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    Original
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setResumeTab('logo')}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                                        activeResumeTab === 'logo' ? 'bg-purple-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    Logo Resume
+                                </button>
+                            </div>
+                        )}
+                        <span className="font-semibold text-slate-700 truncate">{resumeFileName}</span>
+                    </div>
                     {hasResume && (
                         <a
                             href={resolvedResumeUrl}
