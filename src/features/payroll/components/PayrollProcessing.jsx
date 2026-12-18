@@ -849,12 +849,26 @@ const PayrollProcessing = () => {
   };
 
   // View / Print Official Payslip (Flance Format)
-  const handleViewPayslip = async (emp) => {
+  const handleViewPayslip = async (emp, overrideRow = null) => {
     if (!emp) return;
     const empId = emp.employeeId || emp._id || emp.userId;
+    const row = overrideRow || rows[empId] || {};
+    const activeOtherEarnings = (row.otherEarnings || []).filter(
+      e => e && e.enabled !== false && String(e.name || '').trim() !== '' && (Number(e.amount) || 0) > 0
+    );
+    const activeOtherDeductions = (row.otherDeductions || []).filter(
+      d => d && String(d.name || '').trim() !== '' && (Number(d.amount) || 0) > 0
+    );
+    const savedOtherEarnings = (emp.earnings?.customEarnings || []).filter(
+      e => e && e.enabled !== false && String(e.name || '').trim() !== '' && (Number(e.amount) || 0) > 0
+    );
+    const hasUnsavedOtherChanges = overrideRow !== null ||
+      JSON.stringify(activeOtherEarnings.map(e => ({ name: e.name.trim(), amount: Number(e.amount) || 0 }))) !==
+      JSON.stringify(savedOtherEarnings.map(e => ({ name: String(e.name || '').trim(), amount: Number(e.amount) || 0 })));
+
     try {
       setLoadingPayslip(true);
-      if (emp.payrollId) {
+      if (emp.payrollId && (!hasUnsavedOtherChanges || emp.status === 'paid' || emp.status === 'approved')) {
         const res = await api.get(`/payroll/records/${emp.payrollId}/generate-payslip`);
         if (res.data?.payslip) {
           setViewingPayslipData(res.data.payslip);
@@ -863,7 +877,6 @@ const PayrollProcessing = () => {
       }
 
       // Live on-the-fly preview simulation
-      const row = rows[empId] || {};
       const previewRes = await api.post('/payroll/preview', {
         employeeId: empId,
         userId: empId,
@@ -878,6 +891,8 @@ const PayrollProcessing = () => {
         adjustments: {
           bonus: (Number(row.joiningBonus) || 0) + (Number(row.loyaltyBonus) || 0) + (Number(row.specialBonus) || 0),
           incentives: Number(row.incentive) || 0,
+          otherEarnings: activeOtherEarnings,
+          otherDeductions: activeOtherDeductions,
           pfEnabled: row.pfEnabled,
           tdsEnabled: row.tdsEnabled,
           esiEnabled: row.esiEnabled,
@@ -2698,8 +2713,16 @@ const PayrollProcessing = () => {
                   type="button"
                   onClick={() => {
                     const emp = breakdownEmployee;
+                    const empId = emp.employeeId || emp._id || emp.userId;
+                    const currentRow = {
+                      ...(rows[empId] || {}),
+                      otherEarnings: localEarnings.filter(e => e.name.trim() !== ''),
+                      otherDeductions: localDeductions.filter(d => d.name.trim() !== ''),
+                      excludedClaimIds: Array.from(localExcludedClaimIds),
+                      variableTransactions: localVariableTransactions
+                    };
                     setBreakdownEmployee(null);
-                    handleViewPayslip(emp);
+                    handleViewPayslip(emp, currentRow);
                   }}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
                 >

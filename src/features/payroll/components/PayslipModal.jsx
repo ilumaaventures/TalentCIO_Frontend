@@ -233,11 +233,28 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     const e = slip.earnings;
     if (e.basic > 0) earningsList.push({ id: 'basic', name: 'Basic Salary', rate: e.basic, monthly: e.basic, arrear: '-', total: e.basic });
     if (e.hra > 0) earningsList.push({ id: 'hra', name: 'House Rent Allowance (HRA)', rate: e.hra, monthly: e.hra, arrear: '-', total: e.hra });
+    if (e.specialAllowance > 0) earningsList.push({ id: 'special', name: 'Special Allowance', rate: e.specialAllowance, monthly: e.specialAllowance, arrear: '-', total: e.specialAllowance });
+    if (e.flexiAmount > 0) earningsList.push({ id: 'flexi', name: 'Flexi Allowance', rate: e.flexiAmount, monthly: e.flexiAmount, arrear: '-', total: e.flexiAmount });
+    if (e.broadband > 0) earningsList.push({ id: 'broadband', name: 'Broadband Allowance', rate: e.broadband, monthly: e.broadband, arrear: '-', total: e.broadband });
+    if (e.petrol > 0) earningsList.push({ id: 'petrol', name: 'Petrol / Fuel Allowance', rate: e.petrol, monthly: e.petrol, arrear: '-', total: e.petrol });
+    if (e.lta > 0) earningsList.push({ id: 'lta', name: 'Leave Travel Allowance (LTA)', rate: e.lta, monthly: e.lta, arrear: '-', total: e.lta });
+    if (e.conveyance > 0) earningsList.push({ id: 'conveyance', name: 'Conveyance Allowance', rate: e.conveyance, monthly: e.conveyance, arrear: '-', total: e.conveyance });
+    if (e.medicalAllowance > 0) earningsList.push({ id: 'medical', name: 'Medical Allowance', rate: e.medicalAllowance, monthly: e.medicalAllowance, arrear: '-', total: e.medicalAllowance });
     if (e.allowances > 0) earningsList.push({ id: 'allowances', name: 'Special / Flexi Allowance', rate: e.allowances, monthly: e.allowances, arrear: '-', total: e.allowances });
     if (e.overtime > 0) earningsList.push({ id: 'overtime', name: 'Overtime Pay', rate: e.overtime, monthly: e.overtime, arrear: '-', total: e.overtime });
     if (e.bonus > 0) earningsList.push({ id: 'bonus', name: 'Performance Bonus', rate: e.bonus, monthly: e.bonus, arrear: '-', total: e.bonus });
     if (e.incentives > 0) earningsList.push({ id: 'incentives', name: 'Incentives / Commission', rate: e.incentives, monthly: e.incentives, arrear: '-', total: e.incentives });
     if (e.reimbursements > 0) earningsList.push({ id: 'reimbursements', name: 'Tax-Free Reimbursements', rate: e.reimbursements, monthly: e.reimbursements, arrear: '-', total: e.reimbursements });
+    if (Array.isArray(e.customAllowances)) {
+      e.customAllowances.forEach((ca, idx) => {
+        if (ca.amount > 0) earningsList.push({ id: `custom-allowance-${idx}`, name: ca.name || 'Custom Allowance', rate: ca.amount, monthly: ca.amount, arrear: '-', total: ca.amount });
+      });
+    }
+    if (Array.isArray(e.otherEarnings)) {
+      e.otherEarnings.forEach((oe, idx) => {
+        if (oe.amount > 0) earningsList.push({ id: `other-earning-${idx}`, name: oe.name || 'Custom Allowance', rate: oe.amount, monthly: oe.amount, arrear: '-', total: oe.amount });
+      });
+    }
     if (Array.isArray(e.customEarnings)) {
       e.customEarnings.forEach(ce => {
         if (ce.amount > 0) earningsList.push({ id: ce.name, name: ce.name, rate: ce.amount, monthly: ce.amount, arrear: '-', total: ce.amount });
