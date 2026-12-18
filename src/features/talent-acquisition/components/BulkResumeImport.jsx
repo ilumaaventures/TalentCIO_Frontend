@@ -289,6 +289,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
 
         let anySuccess = false;
         let successCount = 0;
+        let failedCount = 0;
         let firstFailureMessage = '';
 
         for (let i = 0; i < validData.length; i++) {
@@ -332,6 +333,7 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
                 setProgress(p => ({ ...p, current: i + 1, success: p.success + 1 }));
             } catch (error) {
                 console.error(`Error importing ${dataItem.fileName}:`, error);
+                failedCount += 1;
                 const errorMessage = error.response?.data?.message || 'Server error';
                 if (!firstFailureMessage) {
                     firstFailureMessage = errorMessage;
@@ -356,6 +358,10 @@ const BulkResumeImport = ({ hiringRequestId, isOpen, onClose, onImportSuccess })
             }
             toast.success(`Successfully processed resumes!`);
             if (onImportSuccess) onImportSuccess();
+            if (failedCount === 0) {
+                resetImport();
+                if (onClose) onClose();
+            }
         } else if (firstFailureMessage) {
             toast.error(firstFailureMessage);
         }

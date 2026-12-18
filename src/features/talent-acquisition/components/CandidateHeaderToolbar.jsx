@@ -200,6 +200,22 @@ const CandidateHeaderToolbar = ({
                     </div>
                 )}
                 <div className="relative flex items-center gap-2 xl:flex-1 xl:justify-end">
+                    {canCreateCandidates && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowCreatedDateSortMenu(false);
+                                setShowTenantMenu(false);
+                                setShowToolbarMenu(false);
+                                setShowBulkResumeImport(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-xs transition hover:bg-indigo-100 cursor-pointer shrink-0"
+                            title="Upload & Parse Resumes"
+                        >
+                            <Upload size={13} />
+                            <span>Upload Resume</span>
+                        </button>
+                    )}
                     {showTenantDropdown && (
                         <div className="relative" ref={tenantMenuRef}>
                             <button

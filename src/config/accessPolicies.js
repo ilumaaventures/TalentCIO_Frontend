@@ -41,6 +41,7 @@ export const TA_WORKFLOWS_ACCESS_PERMISSIONS = [
 ];
 export const TA_ANALYTICS_PERMISSIONS = ['ta.manage', 'ta.analytics.global', 'ta.analytics.assigned'];
 export const TA_EMAIL_TEMPLATE_PERMISSIONS = ['ta.email_template.manage'];
+export const TA_CLIENT_EMAIL_HISTORY_PERMISSIONS = ['ta.email_history.client.view'];
 export const BUSINESS_UNIT_ACCESS_PERMISSIONS = ['business_unit.read', 'business_unit.create', 'business_unit.update'];
 export const CLIENT_ACCESS_PERMISSIONS = ['client.read', 'client.create', 'client.update'];
 export const CLIENT_CREATE_PERMISSIONS = ['client.create'];
@@ -85,6 +86,11 @@ export const canViewTACandidateDetails = (user) => (
     || user?.permissions?.includes('ta.candidate.manage.assigned')
     || user?.permissions?.includes('ta.interview.evaluate')
     || user?.isTAParticipant === true
+);
+
+export const canViewTAClientEmails = (user) => (
+    isAdminUser(user)
+    || hasAnyPermission(user, TA_CLIENT_EMAIL_HISTORY_PERMISSIONS)
 );
 
 export const canAccessOrgChart = (user) => (

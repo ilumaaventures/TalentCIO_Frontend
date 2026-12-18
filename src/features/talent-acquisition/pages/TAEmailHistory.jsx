@@ -26,6 +26,8 @@ import {
   XCircle
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import { canViewTAClientEmails } from '@/config/accessPolicies';
 import api from '@/lib/apiClient';
 import socket from '@/lib/socket';
 import toast from 'react-hot-toast';
@@ -155,13 +157,16 @@ const resolveAttachmentUrl = (urlOrPath) => {
 };
 
 const TAEmailHistory = () => {
+  const { user } = useAuth();
+  const canSeeClientEmails = canViewTAClientEmails(user);
   const [searchParams, setSearchParams] = useSearchParams();
-  const emailType = searchParams.get('type') === 'client' ? 'client' : 'candidate';
+  const emailType = canSeeClientEmails && searchParams.get('type') === 'client' ? 'client' : 'candidate';
 
   const setEmailType = (type) => {
+    const nextType = canSeeClientEmails && type === 'client' ? 'client' : 'candidate';
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      next.set('type', type);
+      next.set('type', nextType);
       next.delete('page');
       return next;
     });
@@ -489,18 +494,20 @@ const TAEmailHistory = () => {
               <User size={14} />
               Candidate Emails
             </button>
-            <button
-              type="button"
-              onClick={() => setEmailType('client')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                emailType === 'client'
-                  ? 'bg-white text-indigo-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Building size={14} />
-              Client Emails
-            </button>
+            {canSeeClientEmails && (
+              <button
+                type="button"
+                onClick={() => setEmailType('client')}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  emailType === 'client'
+                    ? 'bg-white text-indigo-600 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Building size={14} />
+                Client Emails
+              </button>
+            )}
           </div>
 
           <button

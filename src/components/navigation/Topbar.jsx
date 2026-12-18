@@ -686,7 +686,7 @@ const Topbar = ({ toggleSidebar }) => {
                     {(location.pathname === '/recruitment' || location.pathname === '/recruitment/') && (
                         <button
                             type="button"
-                            onClick={() => navigate('/recruitment/positions/new')}
+                            onClick={() => navigate('/ta/create-request')}
                             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
                         >
                             <Plus size={13} />

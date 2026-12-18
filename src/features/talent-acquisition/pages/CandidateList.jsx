@@ -1660,6 +1660,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                         setFilterProfileShared={setFilterProfileShared}
                         filterInterviewRound={filterInterviewRound}
                         setFilterInterviewRound={setFilterInterviewRound}
+                        filterDynamicStage={filterDynamicStage}
                         setFilterDynamicStage={setFilterDynamicStage}
                         filterPreference={filterPreference}
                         filterRating={filterRating}
@@ -1753,6 +1754,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                         handleDecisionChange={handleDecisionChange}
                         handlePhase2DecisionChange={handlePhase2DecisionChange}
                         handlePhase3DecisionChange={handlePhase3DecisionChange}
+                        handleBulkDecisionChange={handleBulkDecisionChange}
+                        handleBulkMoveToNextPhase={handleBulkMoveToNextPhase}
                         setFilterPulledBy={setFilterPulledBy}
                         setFilterUploadedBy={setFilterUploadedBy}
                         filterStatus={filterStatus}
