@@ -1,5 +1,5 @@
 import React from 'react';
-import { Upload, ArrowUpDown, ArrowUp, ArrowDown, Calendar, MessageSquare, Share2, Mail } from 'lucide-react';
+import { Upload, ArrowUpDown, ArrowUp, ArrowDown, Calendar, MessageSquare, Share2, Mail, CheckCircle, ArrowRight, ChevronDown } from 'lucide-react';
 import CandidateTableRow from './CandidateTableRow';
 import Skeleton from '@/components/ui/Skeleton';
 
@@ -49,6 +49,8 @@ const CandidateTable = ({
     handleDecisionChange,
     handlePhase2DecisionChange,
     handlePhase3DecisionChange,
+    handleBulkDecisionChange,
+    handleBulkMoveToNextPhase,
     setFilterPulledBy,
     setFilterUploadedBy,
     filterStatus,
@@ -88,6 +90,30 @@ const CandidateTable = ({
     setFilterDynamicStage,
     roundSummary
 }) => {
+    const [showBulkDecisionMenu, setShowBulkDecisionMenu] = React.useState(false);
+    const bulkDecisionMenuRef = React.useRef(null);
+
+    React.useEffect(() => {
+        if (!showBulkDecisionMenu) return undefined;
+        const handleOutside = (e) => {
+            if (bulkDecisionMenuRef.current && !bulkDecisionMenuRef.current.contains(e.target)) {
+                setShowBulkDecisionMenu(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, [showBulkDecisionMenu]);
+
+    const bulkDecisionOptions = React.useMemo(() => {
+        if (Number(activePhase) === 3) {
+            return ['Offer Sent', 'Offer Accepted', 'Offer Declined', 'Joined', 'No Show', 'None'];
+        }
+        if (Number(activePhase) === 2) {
+            return ['Selected', 'Shortlisted', 'Rejected', 'On Hold', 'Did Not Turn Up', 'None'];
+        }
+        return ['Shortlisted', 'Rejected', 'Did Not Turn Up', 'On Hold', 'None'];
+    }, [activePhase]);
+
     const [colWidths, setColWidths] = React.useState(() => {
         try {
             const raw = localStorage.getItem(COL_WIDTHS_STORAGE_KEY);
@@ -313,23 +339,23 @@ const CandidateTable = ({
     return (
         <div className="bg-white rounded-xl border border-slate-200 mb-24 overflow-hidden">
             {/* Top Table Header Toolbar: Entries Summary & Round / Status Metrics Breakdown */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 text-xs text-slate-500">
-                <div className="font-semibold text-slate-700">
-                    Showing <span className="font-bold text-slate-900">{(usesBackendPagination ? serverResultCount : activeList.length) > 0 ? (page - 1) * itemsPerPage + 1 : 0}</span> to <span className="font-bold text-slate-900">{Math.min(page * itemsPerPage, usesBackendPagination ? serverResultCount : activeList.length)}</span> of <span className="font-bold text-slate-900">{usesBackendPagination ? serverResultCount : activeList.length}</span> entries
+            <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 bg-slate-50/70 text-[11px] text-slate-500">
+                <div className="font-semibold text-slate-700 whitespace-nowrap shrink-0">
+                    <span className="font-bold text-slate-900">{(usesBackendPagination ? serverResultCount : activeList.length) > 0 ? (page - 1) * itemsPerPage + 1 : 0}</span> to <span className="font-bold text-slate-900">{Math.min(page * itemsPerPage, usesBackendPagination ? serverResultCount : activeList.length)}</span> of <span className="font-bold text-slate-900">{usesBackendPagination ? serverResultCount : activeList.length}</span> entries
                 </div>
 
                 {selectedCandidateIds?.length > 0 && !isLegacyView ? (
-                    <div className="flex flex-wrap items-center gap-1.5 self-center">
-                        <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                    <div className="flex flex-wrap xl:flex-nowrap items-center gap-1 self-center">
+                        <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700 whitespace-nowrap shrink-0">
                             {selectedCandidateIds.length} selected
                         </span>
                         {canEditCandidates && openMassInterviewModal && (
                             <button
                                 type="button"
                                 onClick={openMassInterviewModal}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10.5px] font-semibold text-blue-700 hover:bg-blue-100 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <Calendar size={12} />
+                                <Calendar size={11} />
                                 <span>Schedule Interview</span>
                             </button>
                         )}
@@ -337,9 +363,9 @@ const CandidateTable = ({
                             <button
                                 type="button"
                                 onClick={openFeedbackModal}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <MessageSquare size={12} />
+                                <MessageSquare size={11} />
                                 <span>Give Interview Feedback</span>
                             </button>
                         )}
@@ -353,9 +379,9 @@ const CandidateTable = ({
                                         state: { selectedCandidateIds }
                                     });
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-100 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10.5px] font-semibold text-teal-700 hover:bg-teal-100 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <Share2 size={12} />
+                                <Share2 size={11} />
                                 <span>Share Profile</span>
                             </button>
                         )}
@@ -363,10 +389,56 @@ const CandidateTable = ({
                             <button
                                 type="button"
                                 onClick={openMassMailModal}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10.5px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <Mail size={12} />
+                                <Mail size={11} />
                                 <span>Send Mail to Candidate</span>
+                            </button>
+                        )}
+                        {canMakeDecisions && handleBulkDecisionChange && (
+                            <div className="relative shrink-0" ref={bulkDecisionMenuRef}>
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowBulkDecisionMenu((prev) => !prev);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10.5px] font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer whitespace-nowrap"
+                                >
+                                    <CheckCircle size={11} />
+                                    <span>Change Decision</span>
+                                    <ChevronDown size={11} className={`transition-transform ${showBulkDecisionMenu ? 'rotate-180' : ''}`} />
+                                </button>
+                                {showBulkDecisionMenu && (
+                                    <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="absolute left-0 top-full mt-1 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+                                    >
+                                        {bulkDecisionOptions.map((decision) => (
+                                            <button
+                                                key={decision}
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowBulkDecisionMenu(false);
+                                                    handleBulkDecisionChange(decision);
+                                                }}
+                                                className="w-full text-left rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
+                                            >
+                                                {decision}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {canEditCandidates && handleBulkMoveToNextPhase && Number(activePhase) !== 2 && Number(activePhase) < 3 && (
+                            <button
+                                type="button"
+                                onClick={handleBulkMoveToNextPhase}
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10.5px] font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                                <ArrowRight size={11} />
+                                <span>Move to Next Phase</span>
                             </button>
                         )}
                     </div>

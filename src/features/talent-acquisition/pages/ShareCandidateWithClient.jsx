@@ -164,6 +164,7 @@ const ShareCandidateWithClient = () => {
 
     // Attachments
     const [attachments, setAttachments] = useState([]);
+    const [attachExcel, setAttachExcel] = useState(true);
     const fileInputRef = useRef(null);
     const [attachingResumes, setAttachingResumes] = useState(false);
 
@@ -650,6 +651,7 @@ const ShareCandidateWithClient = () => {
             formData.append('selectedFields', JSON.stringify(selectedColumnsList));
             formData.append('cellOverrides', JSON.stringify(editedCellValues));
             formData.append('candidateIds', JSON.stringify(targetIds));
+            formData.append('attachExcel', String(attachExcel));
 
             // Attach files
             attachments.forEach(file => {
@@ -1398,6 +1400,25 @@ const ShareCandidateWithClient = () => {
                                                 Attach All Resumes ({displayCandidates.filter(c => Boolean(c.resumeUrl)).length})
                                             </button>
                                         )}
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setAttachExcel(prev => !prev)}
+                                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                                                attachExcel
+                                                    ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700'
+                                                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
+                                            }`}
+                                            title="Attach an Excel (.xlsx) file containing all selected table columns for the candidates"
+                                        >
+                                            {attachExcel ? (
+                                                <CheckSquare size={14} className="text-emerald-600" />
+                                            ) : (
+                                                <Square size={14} className="text-slate-400" />
+                                            )}
+                                            <FileSpreadsheet size={14} className={attachExcel ? 'text-emerald-600' : 'text-slate-400'} />
+                                            <span>Attach Candidate Excel (.xlsx)</span>
+                                        </button>
                                     </div>
 
                                     {/* Individual Resume Attach Pills */}
@@ -1421,7 +1442,32 @@ const ShareCandidateWithClient = () => {
                                     )}
 
                                     {/* Files list */}
-                                    {attachments.length === 0 ? (
+                                    {attachExcel && (
+                                        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
+                                                    <FileSpreadsheet size={15} />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-slate-900 truncate">
+                                                        Candidate_Details_{hiringRequest?.requestId || 'Summary'}.xlsx
+                                                    </div>
+                                                    <div className="text-[11px] text-emerald-700">
+                                                        Auto-generated Excel with {selectedColumnsList.length} table column{selectedColumnsList.length === 1 ? '' : 's'} for {displayCandidates.length} candidate{displayCandidates.length === 1 ? '' : 's'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setAttachExcel(false)}
+                                                title="Remove Excel attachment"
+                                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    )}
+                                    {attachments.length === 0 && !attachExcel ? (
                                         <div className="p-6 border-2 border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-400 bg-slate-50/50">
                                             No files attached yet. You can attach PDF resumes, Word documents, or ZIP archives up to 25 MB.
                                         </div>

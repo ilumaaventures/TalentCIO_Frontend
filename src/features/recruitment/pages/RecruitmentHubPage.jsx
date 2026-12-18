@@ -323,7 +323,7 @@ export default function RecruitmentHubPage() {
               <p className="text-[11px] text-slate-500">Upload a Job Description (PDF/DOC/DOCX) or submit a candidate resume to see active requisitions here.</p>
               <button
                 type="button"
-                onClick={() => navigate('/recruitment/positions/new')}
+                onClick={() => navigate('/ta/create-request')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-semibold"
               >
                 <Plus size={13} /> Create Position / Upload JD

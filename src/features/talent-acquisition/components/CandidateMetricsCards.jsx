@@ -29,6 +29,7 @@ const CandidateMetricsCards = ({
     setFilterProfileShared,
     filterInterviewRound,
     setFilterInterviewRound,
+    filterDynamicStage,
     setFilterDynamicStage,
     filterPreference,
     filterRating,
@@ -113,6 +114,58 @@ const CandidateMetricsCards = ({
         return { total, shortlisted, rejected, didNotTurnUp, leftInBetween, pending };
     };
 
+    const buildInterviewFilterCard = ({
+        phase,
+        pipelineOrder,
+        roundSummaryData,
+        structuralCandidates,
+        baseCandidates
+    }) => {
+        if (!filterInterviewRound) return null;
+
+        const stage = String(filterDynamicStage || 'All');
+        const isSpecificStage = stage !== 'All';
+
+        const stats = computeRoundStats(filterInterviewRound, structuralCandidates, phase, roundSummaryData);
+
+        if (!isSpecificStage) {
+            return {
+                label: filterInterviewRound,
+                value: stats.total,
+                icon: UserCheck,
+                color: 'amber',
+                onClick: () => clearRoundFilter()
+            };
+        }
+
+        const [prefix, ...rest] = stage.split('_');
+        const stageRoundName = rest.join('_') || filterInterviewRound;
+        const stageStats = stageRoundName === filterInterviewRound
+            ? stats
+            : computeRoundStats(stageRoundName, structuralCandidates, phase, roundSummaryData);
+
+        const stageMeta = {
+            Cleared: { label: `Cleared ${stageRoundName}`, value: stageStats.shortlisted, icon: CheckCircle, color: 'green' },
+            Failed: { label: `Failed ${stageRoundName}`, value: stageStats.rejected, icon: XCircle, color: 'rose' },
+            DNTU: { label: `Did Not Turn Up ${stageRoundName}`, value: stageStats.didNotTurnUp, icon: XCircle, color: 'rose' },
+            LIB: { label: `Left In Between ${stageRoundName}`, value: stageStats.leftInBetween, icon: Clock, color: 'slate' },
+            Pending: { label: `Pending ${stageRoundName}`, value: stageStats.pending, icon: Clock, color: 'amber' },
+            NotScheduled: {
+                label: `Not Scheduled for ${stageRoundName}`,
+                value: Math.max(0, (baseCandidates?.length || 0) - stageStats.total),
+                icon: UserCheck,
+                color: 'slate'
+            }
+        }[prefix];
+
+        if (!stageMeta) return null;
+
+        return {
+            ...stageMeta,
+            onClick: () => setFilterDynamicStage?.('All')
+        };
+    };
+
     if (activePhase === 1) {
         const phase1RoundData = roundSummary?.phase1
             || cardMetrics?.phase1Metrics?.interviewRoundsSummary
@@ -178,6 +231,7 @@ const CandidateMetricsCards = ({
                 if (node === 'Interview Scheduled') {
                     return {
                         id: 'interviewScheduled',
+                        nodeKey: node,
                         label: 'Interview Scheduled',
                         value: metrics.interviewScheduled,
                         icon: UserCheck,
@@ -189,7 +243,8 @@ const CandidateMetricsCards = ({
                 if (node === 'Profile Shared') {
                     return {
                         id: 'profileShared',
-                        label: 'Profile Shared',
+                        nodeKey: node,
+                        label: 'Profile Sent to Client',
                         value: metrics.profileShared,
                         icon: ArrowRight,
                         color: 'slate',
@@ -273,6 +328,17 @@ const CandidateMetricsCards = ({
                 color: 'indigo',
                 onClick: () => { }
             });
+        }
+
+        const phase1InterviewCard = buildInterviewFilterCard({
+            phase: 1,
+            pipelineOrder,
+            roundSummaryData: phase1RoundData,
+            structuralCandidates: structuralPhase1Candidates,
+            baseCandidates: basePhase1Candidates
+        });
+        if (phase1InterviewCard) {
+            dynamicCards.push(phase1InterviewCard);
         }
 
 
@@ -430,7 +496,7 @@ const CandidateMetricsCards = ({
         const phase2FixedCardMap = {
             'Profile Shared': {
                 id: 'profileShared',
-                label: 'Profile Shared',
+                label: 'Profile Sent to Client',
                 value: phase2Metrics.totalShortlisted,
                 icon: Users,
                 color: 'purple',
@@ -476,6 +542,17 @@ const CandidateMetricsCards = ({
                 color: 'indigo',
                 onClick: () => { }
             });
+        }
+
+        const phase2InterviewCard = buildInterviewFilterCard({
+            phase: 2,
+            pipelineOrder,
+            roundSummaryData: phase2RoundData,
+            structuralCandidates: structuralPhase2Candidates,
+            baseCandidates: basePhase2Candidates
+        });
+        if (phase2InterviewCard) {
+            dynamicCards.push(phase2InterviewCard);
         }
 
 
