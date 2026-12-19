@@ -105,18 +105,28 @@ const CandidateList = ({ hiringRequestId, positionName, isLegacyView = false, re
     return <LegacyCandidateList hiringRequestId={hiringRequestId} positionName={positionName} isLegacyView={isLegacyView} requestMeta={resolvedRequest || requestMeta} embedded={embedded} />;
 };
 
+const TA_ACTIVE_REQUISITION_KEY = 'ta_active_requisition_id';
+
 const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = false, requestMeta = null, embedded = false }) => {
     const savedFiltersKey = `ta_candidate_filters_${hiringRequestId || 'global'}`;
 
     const savedFilters = useMemo(() => {
         try {
+            if (hiringRequestId) {
+                const currentReqId = String(hiringRequestId);
+                const lastActiveReqId = sessionStorage.getItem(TA_ACTIVE_REQUISITION_KEY);
+                if (lastActiveReqId && lastActiveReqId !== currentReqId) {
+                    sessionStorage.removeItem(`ta_candidate_filters_${lastActiveReqId}`);
+                }
+                sessionStorage.setItem(TA_ACTIVE_REQUISITION_KEY, currentReqId);
+            }
             const raw = sessionStorage.getItem(savedFiltersKey);
             if (raw) return JSON.parse(raw);
         } catch (e) {
             console.error('Failed to parse saved candidate filters', e);
         }
         return null;
-    }, [savedFiltersKey]);
+    }, [hiringRequestId, savedFiltersKey]);
 
     const [itemsPerPage, setItemsPerPage] = useState(() => savedFilters?.itemsPerPage ?? 50);
     const { user } = useAuth();
@@ -160,7 +170,12 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [duplicateSummary, setDuplicateSummary] = useState(null);
     const [deletingBulk, setDeletingBulk] = useState(false);
 
+    const isFirstRoundFilterRender = useRef(true);
     useEffect(() => {
+        if (isFirstRoundFilterRender.current) {
+            isFirstRoundFilterRender.current = false;
+            return;
+        }
         if (!filterInterviewRound) {
             setFilterDynamicStage('All');
         }
@@ -1010,13 +1025,36 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
 
     const abortControllerRef = useRef(null);
 
+    useEffect(() => {
+        return () => {
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+            if (hiringRequestId) {
+                const reqIdStr = String(hiringRequestId);
+                setTimeout(() => {
+                    const pathname = window.location.pathname || '';
+                    const isWithinSameRequisition = pathname.includes(reqIdStr);
+                    const isOnDashboard = pathname === '/ta';
+                    if (!isWithinSameRequisition && !isOnDashboard) {
+                        sessionStorage.removeItem(savedFiltersKey);
+                        if (sessionStorage.getItem(TA_ACTIVE_REQUISITION_KEY) === reqIdStr) {
+                            sessionStorage.removeItem(TA_ACTIVE_REQUISITION_KEY);
+                        }
+                    }
+                }, 0);
+            }
+        };
+    }, [hiringRequestId, savedFiltersKey]);
+
     const fetchCandidates = useCallback(async (silent = false, overrides = {}) => {
         if (!hiringRequestId) return;
+        const controller = new AbortController();
         try {
             if (abortControllerRef.current) {
                 abortControllerRef.current.abort();
             }
-            abortControllerRef.current = new AbortController();
+            abortControllerRef.current = controller;
 
             if (!silent) setLoading(true);
             const endpoint = isLegacyView
@@ -1030,7 +1068,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             }
             const response = await api.get(endpoint, {
                 params,
-                signal: abortControllerRef.current.signal
+                signal: controller.signal
             });
             if (isLegacyView) {
                 setCandidates(response.data);
@@ -1056,7 +1094,9 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             console.error('Error fetching candidates:', error);
             toast.error('Failed to load candidates');
         } finally {
-            setLoading(false);
+            if (abortControllerRef.current === controller) {
+                setLoading(false);
+            }
         }
     }, [buildCandidateRequestParams, dateFilterField, dateFrom, dateTo, hiringRequestId, isLegacyView, fetchCardMetrics, fetchRoundSummary]);
 
@@ -1259,13 +1299,6 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         if (phase === activePhase) return;
         setActivePhase(phase);
         setPage(1);
-        setFilterStatus('All');
-        setFilterDecision('All');
-        setFilterInterviewStatus('All');
-        setFilterPreference('All');
-        setFilterRating('All');
-        setFilterInterviewRound('');
-        setFilterDynamicStage('All');
         setCandidates([]);
         setLoading(true);
         setSearchParams((prev) => {
@@ -1279,13 +1312,6 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
 
         fetchCandidates(false, {
             activePhase: phase,
-            filterStatus: 'All',
-            filterDecision: 'All',
-            filterInterviewStatus: 'All',
-            filterPreference: 'All',
-            filterRating: 'All',
-            filterInterviewRound: '',
-            filterDynamicStage: 'All',
             pageOverride: 1
         });
     }, [activePhase, embedded, fetchCandidates, setSearchParams]);
