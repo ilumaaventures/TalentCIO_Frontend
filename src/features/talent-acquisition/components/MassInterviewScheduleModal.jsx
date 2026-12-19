@@ -273,12 +273,15 @@ const MassInterviewScheduleModal = ({
                 toast.success(`Interview invites sent for ${scheduled} candidate(s)`);
             }
             if (failed > 0) {
-                toast.error(`Failed for ${failed} candidate(s)`);
+                const firstReason = Array.isArray(errors) && errors[0]?.reason ? ` (${errors[0].reason})` : '';
+                toast.error(`Failed for ${failed} candidate(s)${firstReason}`);
                 console.warn('Bulk schedule failures:', errors);
             }
 
-            onScheduled?.();
-            onClose();
+            if (scheduled > 0) {
+                onScheduled?.();
+                onClose();
+            }
         } catch (error) {
             console.error('Bulk schedule failed:', error);
             toast.error(error.response?.data?.message || 'Failed to schedule interviews');

@@ -162,9 +162,10 @@ const isPublicAuthFlowPath = (pathname = '') => (
 // Add a request interceptor to attach workspace context and dedupe sensitive mutations and identical in-flight GETs.
 api.interceptors.request.use(
   (config) => {
-    // Deduplicate identical in-flight requests (both GET and mutations) sharing the same URL and payload.
+    // Deduplicate identical in-flight requests (both GET and mutations) sharing the same URL and payload,
+    // except requests with an AbortSignal so aborting one caller never cancels another caller's request.
     const method = String(config.method || 'get').toLowerCase();
-    const shouldDedupe = method === 'get' || MUTATION_METHODS.has(method);
+    const shouldDedupe = (method === 'get' || MUTATION_METHODS.has(method)) && !config.signal;
 
     if (shouldDedupe) {
       const requestKey = getRequestKey(config);

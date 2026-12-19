@@ -1435,7 +1435,7 @@ const HiringRequestDetails = () => {
 
                 {activeTab === 'applications' && (
                     <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
-                        <CandidateList hiringRequestId={id} positionName={request?.positionName} requestMeta={request} />
+                        <CandidateList key={id} hiringRequestId={id} positionName={request?.positionName} requestMeta={request} />
                     </Suspense>
                 )}
 
