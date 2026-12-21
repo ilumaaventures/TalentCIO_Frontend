@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
+import { formatCandidateStatusLabel } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 const extractResumeFileName = (url, fallbackName = 'Candidate Resume') => {
     if (!url) return fallbackName;
@@ -300,7 +301,7 @@ const CandidateSidePanel = ({
                     </h2>
                     {statusBadgeText && (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-slate-200 bg-slate-100 text-slate-700 shrink-0">
-                            {statusBadgeText}
+                            {formatCandidateStatusLabel(statusBadgeText)}
                         </span>
                     )}
 

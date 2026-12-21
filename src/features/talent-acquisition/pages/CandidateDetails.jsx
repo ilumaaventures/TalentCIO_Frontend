@@ -36,6 +36,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
     const [actionLoading, setActionLoading] = useState(false);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [isDeletingResume, setIsDeletingResume] = useState(false);
+    const [resumeTab, setResumeTab] = useState('original');
 
     // Round Management State
     const defaultAssignAfterStage = Number(currentPhase) === 2 ? 'Shortlisted' : Number(currentPhase) === 3 ? 'Offer Sent' : 'Interested';
@@ -762,11 +763,17 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
 
     if (!candidate) return <div className="text-center p-8">Candidate not found</div>;
 
-    const resolvedResumeUrl = candidate?.resumeUrl || candidate?.publicApplication?.resumeUrl || candidate?.applicantId?.resumeUrl || '';
+    const originalResumeUrl = candidate?.resumeUrl || candidate?.publicApplication?.resumeUrl || candidate?.applicantId?.resumeUrl || '';
+    const logoResumeUrl = candidate?.logoResumeUrl || '';
+    const hasLogoResume = Boolean(logoResumeUrl && String(logoResumeUrl).startsWith('http'));
+    const hasOriginalResume = Boolean(originalResumeUrl && String(originalResumeUrl).startsWith('http'));
+    const activeResumeTab = (resumeTab === 'logo' || !hasOriginalResume) && hasLogoResume ? 'logo' : 'original';
+    const resolvedResumeUrl = activeResumeTab === 'logo' ? logoResumeUrl : originalResumeUrl;
     const hasResume = Boolean(resolvedResumeUrl && String(resolvedResumeUrl).startsWith('http'));
 
     const handleDownloadResume = async () => {
         if (!resolvedResumeUrl) return;
+        const isLogo = activeResumeTab === 'logo';
         setIsDownloadingResume(true);
         try {
             const response = await fetch(resolvedResumeUrl);
@@ -777,7 +784,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
             const ext = extMatch ? `.${extMatch[1]}` : '.pdf';
             const rawCandidateName = candidate?.candidateName?.trim() || 'Candidate';
             const sanitizedName = rawCandidateName.replace(/[^a-zA-Z0-9_\- ]/g, '_');
-            const fileName = `${sanitizedName}_Resume${ext}`;
+            const fileName = `${sanitizedName}_${isLogo ? 'Logo_Resume' : 'Resume'}${ext}`;
 
             const blobUrl = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -803,16 +810,23 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
     };
 
     const handleDeleteResume = async () => {
-        if (!window.confirm('Are you sure you want to delete this resume?')) return;
+        const isLogo = activeResumeTab === 'logo';
+        if (!window.confirm(`Are you sure you want to delete this ${isLogo ? 'logo ' : ''}resume?`)) return;
         try {
             setIsDeletingResume(true);
-            await api.put(`/ta/candidates/${candidateId}`, {
-                resumeUrl: '',
-                resumePublicId: ''
-            });
-            setCandidate(prev => prev ? ({ ...prev, resumeUrl: '', resumePublicId: '' }) : prev);
+            if (isLogo) {
+                await api.delete(`/ta/candidates/${candidateId}/logo-resume`);
+                setCandidate(prev => prev ? ({ ...prev, logoResumeUrl: '', logoResumePublicId: '' }) : prev);
+                setResumeTab('original');
+            } else {
+                await api.put(`/ta/candidates/${candidateId}`, {
+                    resumeUrl: '',
+                    resumePublicId: ''
+                });
+                setCandidate(prev => prev ? ({ ...prev, resumeUrl: '', resumePublicId: '' }) : prev);
+            }
             if (onUpdate) onUpdate();
-            toast.success('Resume deleted successfully');
+            toast.success(`${isLogo ? 'Logo resume' : 'Resume'} deleted successfully`);
         } catch (error) {
             console.error('Failed to delete resume:', error);
             toast.error(error.response?.data?.message || 'Failed to delete resume');
@@ -2283,10 +2297,36 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                 {/* Inline Resume Viewer (Displayed below Interview Timeline in full details page, or full-width in Quick Profile View) */}
                 {hasResume ? (
                     <div className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col ${isSidePanel ? 'h-[calc(100vh-160px)] min-h-[600px]' : 'min-h-125 h-[650px]'}`}>
-                        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
-                            <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                                <FileText size={16} className="text-blue-500" /> Resume Preview
-                            </h3>
+                        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                            <div className="flex items-center gap-3">
+                                <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                    <FileText size={16} className="text-blue-500" /> Resume Preview
+                                </h3>
+                                {hasLogoResume && (
+                                    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+                                        {hasOriginalResume && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setResumeTab('original')}
+                                                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                                                    activeResumeTab === 'original' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                                                }`}
+                                            >
+                                                Original
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setResumeTab('logo')}
+                                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                                                activeResumeTab === 'logo' ? 'bg-purple-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                                            }`}
+                                        >
+                                            Logo Resume
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
@@ -2294,7 +2334,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                     disabled={isDownloadingResume || isDeletingResume}
                                     className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 hover:text-slate-900 transition-colors bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:bg-slate-50 disabled:opacity-50"
                                 >
-                                    {isDownloadingResume ? <Loader size={14} className="animate-spin" /> : <Download size={14} />} Download Resume
+                                    {isDownloadingResume ? <Loader size={14} className="animate-spin" /> : <Download size={14} />} {activeResumeTab === 'logo' ? 'Download Logo Resume' : 'Download Resume'}
                                 </button>
                                 <a
                                     href={resolvedResumeUrl}
@@ -2310,9 +2350,9 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                                         onClick={handleDeleteResume}
                                         disabled={isDeletingResume || isDownloadingResume}
                                         className="flex items-center gap-1.5 text-[11px] font-bold text-red-600 hover:text-red-700 transition-colors bg-red-50 hover:bg-red-100 px-2.5 py-1.5 rounded-lg border border-red-200 shadow-sm disabled:opacity-50"
-                                        title="Delete Resume"
+                                        title={activeResumeTab === 'logo' ? 'Delete Logo Resume' : 'Delete Resume'}
                                     >
-                                        {isDeletingResume ? <Loader size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete Resume
+                                        {isDeletingResume ? <Loader size={14} className="animate-spin" /> : <Trash2 size={14} />} {activeResumeTab === 'logo' ? 'Delete Logo Resume' : 'Delete Resume'}
                                     </button>
                                 )}
                             </div>
