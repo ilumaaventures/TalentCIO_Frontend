@@ -330,7 +330,14 @@ const CandidateTableRow = ({
                         {candidate.candidateName}
                     </span>
                     {candidate.currentLocation && (
-                        <span className="text-[9px] text-slate-400">{candidate.currentLocation}</span>
+                        <span className="text-[9px] text-slate-400">
+                            Current: {candidate.currentLocation}
+                        </span>
+                    )}
+                    {candidate.preferredLocation && (
+                        <span className="text-[9px] text-slate-400">
+                            Preferred: {Array.isArray(candidate.preferredLocation) ? candidate.preferredLocation.join(', ') : candidate.preferredLocation}
+                        </span>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                         {candidate.isTransferred && (
@@ -400,9 +407,20 @@ const CandidateTableRow = ({
                         <span>{candidate.email}</span>
                         <span className="text-slate-500 text-[10px] mt-0.5">{candidate.mobile}</span>
                         {isInterviewRoundView && (
-                            <span className="text-[10px] font-bold text-slate-800 mt-0.5">
-                                Exp: {candidate.totalExperience || 0} yrs
-                            </span>
+                            <>
+                                <span className="text-[10px] font-bold text-slate-800 mt-0.5">
+                                    Exp: {candidate.totalExperience || 0} yrs
+                                </span>
+                                {candidate.currentCTC !== undefined && candidate.currentCTC !== null && candidate.currentCTC !== '' && (
+                                    <span className="text-[10px] text-slate-600">Current: {candidate.currentCTC} LPA</span>
+                                )}
+                                {candidate.expectedCTC !== undefined && candidate.expectedCTC !== null && candidate.expectedCTC !== '' && (
+                                    <span className="text-[10px] text-slate-600">Expected: {candidate.expectedCTC} LPA</span>
+                                )}
+                                {candidate.noticePeriod !== undefined && candidate.noticePeriod !== null && candidate.noticePeriod !== '' && (
+                                    <span className="text-[10px] text-slate-500">Notice: {candidate.noticePeriod}d</span>
+                                )}
+                            </>
                         )}
                     </div>
                 </td>

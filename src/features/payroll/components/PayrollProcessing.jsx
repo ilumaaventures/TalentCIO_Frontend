@@ -2143,7 +2143,9 @@ const PayrollProcessing = () => {
                       <div>
                         <div className="font-bold text-slate-800">Leave Travel Allowance (LTA)</div>
                         <div className="text-[10px] text-slate-500">
-                          Cap: {Math.round((config?.ltaMaxPercent ?? 0.0833) * 10000) / 100}% Basic ({fmtMoney(Math.round((snap.masterBasic || 0) * (config?.ltaMaxPercent ?? 0.0833)))})
+                          {Number(config?.ltaMaxPercent ?? 0) > 0
+                            ? `Cap: ${Math.round(Number(config.ltaMaxPercent) * 10000) / 100}% Basic (${fmtMoney(Math.round((snap.masterBasic || 0) * Number(config.ltaMaxPercent)))})`
+                            : 'No cap applied'}
                         </div>
                       </div>
                       <input
