@@ -549,11 +549,24 @@ const ShareCandidateWithClient = () => {
         setAttachments(prev => prev.filter((_, idx) => idx !== indexToRemove));
     };
 
-    // Attach Resumes for all candidates with resumeUrl
-    const handleAttachAllCandidateResumes = async () => {
-        const candidatesWithResume = candidates.filter(c => Boolean(c.resumeUrl));
+    const fetchResumeFile = async (cand, variant = 'original') => {
+        const url = variant === 'logo' ? cand?.logoResumeUrl : cand?.resumeUrl;
+        if (!url) return null;
+        const response = await fetch(url);
+        const blob = await response.blob();
+        const ext = url.split('.').pop()?.split('?')[0]?.toLowerCase() || 'pdf';
+        const safeExt = ['pdf', 'doc', 'docx', 'zip'].includes(ext) ? ext : 'pdf';
+        const safeName = (cand.candidateName || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
+        const suffix = variant === 'logo' ? 'Logo_Resume' : 'Resume';
+        return new File([blob], `${safeName}_${suffix}.${safeExt}`, { type: blob.type || 'application/pdf' });
+    };
+
+    // Attach Resumes (original or logo) for all candidates that have that version
+    const handleAttachAllCandidateResumes = async (variant = 'original') => {
+        const isLogo = variant === 'logo';
+        const candidatesWithResume = candidates.filter(c => Boolean(isLogo ? c.logoResumeUrl : c.resumeUrl));
         if (candidatesWithResume.length === 0) {
-            toast.error('None of the selected candidates have uploaded resumes.');
+            toast.error(`None of the selected candidates have uploaded ${isLogo ? 'logo ' : ''}resumes.`);
             return;
         }
 
@@ -563,25 +576,18 @@ const ShareCandidateWithClient = () => {
 
             for (const cand of candidatesWithResume) {
                 try {
-                    const response = await fetch(cand.resumeUrl);
-                    const blob = await response.blob();
-                    const ext = cand.resumeUrl.split('.').pop()?.split('?')[0]?.toLowerCase() || 'pdf';
-                    const safeExt = ['pdf', 'doc', 'docx', 'zip'].includes(ext) ? ext : 'pdf';
-                    const safeName = (cand.candidateName || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
-                    const fileName = `${safeName}_Resume.${safeExt}`;
-
-                    const fileObj = new File([blob], fileName, { type: blob.type || 'application/pdf' });
-                    downloadedFiles.push(fileObj);
+                    const fileObj = await fetchResumeFile(cand, variant);
+                    if (fileObj) downloadedFiles.push(fileObj);
                 } catch (e) {
-                    console.warn(`Could not download resume for ${cand.candidateName}:`, e);
+                    console.warn(`Could not download ${isLogo ? 'logo ' : ''}resume for ${cand.candidateName}:`, e);
                 }
             }
 
             if (downloadedFiles.length > 0) {
                 setAttachments(prev => [...prev, ...downloadedFiles]);
-                toast.success(`Attached ${downloadedFiles.length} candidate resume${downloadedFiles.length > 1 ? 's' : ''}`);
+                toast.success(`Attached ${downloadedFiles.length} candidate ${isLogo ? 'logo ' : ''}resume${downloadedFiles.length > 1 ? 's' : ''}`);
             } else {
-                toast.error('Failed to download resumes from storage.');
+                toast.error(`Failed to download ${isLogo ? 'logo ' : ''}resumes from storage.`);
             }
         } catch (err) {
             console.error('Failed to attach candidate resumes:', err);
@@ -591,27 +597,22 @@ const ShareCandidateWithClient = () => {
         }
     };
 
-    // Attach Single Candidate Resume
-    const handleAttachSingleResume = async (cand) => {
-        if (!cand?.resumeUrl) {
-            toast.error(`No resume uploaded for ${cand?.candidateName || 'candidate'}`);
+    // Attach Single Candidate Resume (original or logo)
+    const handleAttachSingleResume = async (cand, variant = 'original') => {
+        const isLogo = variant === 'logo';
+        const url = isLogo ? cand?.logoResumeUrl : cand?.resumeUrl;
+        if (!url) {
+            toast.error(`No ${isLogo ? 'logo ' : ''}resume uploaded for ${cand?.candidateName || 'candidate'}`);
             return;
         }
 
         try {
-            const response = await fetch(cand.resumeUrl);
-            const blob = await response.blob();
-            const ext = cand.resumeUrl.split('.').pop()?.split('?')[0]?.toLowerCase() || 'pdf';
-            const safeExt = ['pdf', 'doc', 'docx', 'zip'].includes(ext) ? ext : 'pdf';
-            const safeName = (cand.candidateName || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
-            const fileName = `${safeName}_Resume.${safeExt}`;
-
-            const fileObj = new File([blob], fileName, { type: blob.type || 'application/pdf' });
+            const fileObj = await fetchResumeFile(cand, variant);
             setAttachments(prev => [...prev, fileObj]);
-            toast.success(`Attached resume: ${fileName}`);
+            toast.success(`Attached ${isLogo ? 'logo ' : ''}resume: ${fileObj.name}`);
         } catch (err) {
             console.error('Failed to attach resume:', err);
-            toast.error(`Failed to download resume for ${cand.candidateName}`);
+            toast.error(`Failed to download ${isLogo ? 'logo ' : ''}resume for ${cand.candidateName}`);
         }
     };
 
@@ -1388,9 +1389,9 @@ const ShareCandidateWithClient = () => {
                                         {displayCandidates.some(c => Boolean(c.resumeUrl)) && (
                                             <button
                                                 type="button"
-                                                onClick={handleAttachAllCandidateResumes}
+                                                onClick={() => handleAttachAllCandidateResumes('original')}
                                                 disabled={attachingResumes}
-                                                className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-xl text-xs font-bold transition"
+                                                className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-xl text-xs font-bold transition cursor-pointer"
                                             >
                                                 {attachingResumes ? (
                                                     <RefreshCw size={14} className="animate-spin text-blue-600" />
@@ -1398,6 +1399,22 @@ const ShareCandidateWithClient = () => {
                                                     <FileText size={14} className="text-blue-600" />
                                                 )}
                                                 Attach All Resumes ({displayCandidates.filter(c => Boolean(c.resumeUrl)).length})
+                                            </button>
+                                        )}
+
+                                        {displayCandidates.some(c => Boolean(c.logoResumeUrl)) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleAttachAllCandidateResumes('logo')}
+                                                disabled={attachingResumes}
+                                                className="inline-flex items-center gap-2 px-3.5 py-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 rounded-xl text-xs font-bold transition cursor-pointer"
+                                            >
+                                                {attachingResumes ? (
+                                                    <RefreshCw size={14} className="animate-spin text-purple-600" />
+                                                ) : (
+                                                    <FileText size={14} className="text-purple-600" />
+                                                )}
+                                                Attach All Logo Resumes ({displayCandidates.filter(c => Boolean(c.logoResumeUrl)).length})
                                             </button>
                                         )}
 
@@ -1422,21 +1439,32 @@ const ShareCandidateWithClient = () => {
                                     </div>
 
                                     {/* Individual Resume Attach Pills */}
-                                    {displayCandidates.length > 1 && (
+                                    {displayCandidates.some(c => Boolean(c.resumeUrl || c.logoResumeUrl)) && (
                                         <div className="pt-1 flex items-center gap-2 flex-wrap text-xs text-slate-600">
                                             <span className="text-[11px] text-slate-500 font-medium">Attach individually:</span>
                                             {displayCandidates.map(c => (
-                                                c.resumeUrl ? (
-                                                    <button
-                                                        key={c._id}
-                                                        type="button"
-                                                        onClick={() => handleAttachSingleResume(c)}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[11px] transition"
-                                                    >
-                                                        <FileText size={12} className="text-blue-600" />
-                                                        {c.candidateName}
-                                                    </button>
-                                                ) : null
+                                                <React.Fragment key={c._id}>
+                                                    {c.resumeUrl && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleAttachSingleResume(c, 'original')}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[11px] transition cursor-pointer"
+                                                        >
+                                                            <FileText size={12} className="text-blue-600" />
+                                                            {c.candidateName} (Resume)
+                                                        </button>
+                                                    )}
+                                                    {c.logoResumeUrl && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleAttachSingleResume(c, 'logo')}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 font-medium text-[11px] transition cursor-pointer"
+                                                        >
+                                                            <FileText size={12} className="text-purple-600" />
+                                                            {c.candidateName} (Logo Resume)
+                                                        </button>
+                                                    )}
+                                                </React.Fragment>
                                             ))}
                                         </div>
                                     )}

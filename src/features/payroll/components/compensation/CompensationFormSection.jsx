@@ -604,7 +604,12 @@ const CompensationFormSection = ({ formData, calculateSalaryBreakdown, onChange,
                                 </div>
                                 <span className="text-[10px] text-slate-500">
                                     {parseBool(salary.ltaEnabled, true)
-                                        ? `Statutory tax-exempt travel allowance (Capped at ${Math.round((config?.ltaMaxPercent ?? 0.0833) * 10000) / 100}% of Basic: ${fmtMoney(parseFloat(salary.basicMaster || salary.basic || 0) * (config?.ltaMaxPercent ?? 0.0833))})`
+                                        ? (() => {
+                                            const ltaMaxPct = Number(config?.ltaMaxPercent ?? 0);
+                                            return ltaMaxPct > 0
+                                                ? `Statutory tax-exempt travel allowance (Capped at ${Math.round(ltaMaxPct * 10000) / 100}% of Basic: ${fmtMoney(parseFloat(salary.basicMaster || salary.basic || 0) * ltaMaxPct)})`
+                                                : 'Statutory tax-exempt travel allowance (No cap applied)';
+                                        })()
                                         : 'LTA contribution is disabled for this employee (zeroed out in salary)'}
                                 </span>
                             </div>

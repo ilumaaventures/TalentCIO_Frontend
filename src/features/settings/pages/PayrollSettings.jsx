@@ -850,12 +850,16 @@ const PayrollSettings = ({ embed = false, onSave }) => {
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">LTA Max Allowance (%)</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  LTA Max Allowance (%) <span className="font-normal text-slate-400 normal-case">(0 = No Cap)</span>
+                </label>
                 <input
                   type="number"
+                  min="0"
+                  max="100"
                   step="0.01"
-                  value={form.ltaMaxPercent ? Math.round(form.ltaMaxPercent * 10000) / 100 : 8.33}
-                  onChange={(e) => handleFieldChange('ltaMaxPercent', Number(e.target.value) / 100)}
+                  value={form.ltaMaxPercent !== undefined && form.ltaMaxPercent !== null ? Math.round(Number(form.ltaMaxPercent) * 10000) / 100 : 0}
+                  onChange={(e) => handleFieldChange('ltaMaxPercent', e.target.value === '' ? 0 : Number(e.target.value) / 100)}
                   className="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-full focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 />
               </div>
