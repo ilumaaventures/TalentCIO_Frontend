@@ -254,12 +254,13 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.candidate.edit'));
     const canMakeDecisions = !isSharedViewOnly && (isAdmin
-        || user?.permissions?.includes('ta.edit')
-        || user?.permissions?.includes('ta.candidate.manage.assigned')
+        || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.candidate.manage.all')
-        || user?.permissions?.includes('ta.candidate.edit')
-        || user?.permissions?.includes('ta.candidate.make_decision')
-        || user?.permissions?.includes('ta.interview.evaluate'));
+        || user?.permissions?.includes('ta.candidate.make_decision'));
+    const canMovePhase = !isSharedViewOnly && (isAdmin
+        || user?.permissions?.includes('*')
+        || user?.permissions?.includes('ta.candidate.manage.all')
+        || user?.permissions?.includes('ta.candidate.move_phase'));
     const canManagePhase3Decisions = canMakeDecisions;
     const decisionOptions = useMemo(() => {
         if (activePhase === 2) {
@@ -1638,6 +1639,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 canBulkTransfer={canBulkTransfer}
                 openTransferModal={openTransferModal}
                 canEditCandidates={canEditCandidates}
+                canMovePhase={canMovePhase}
                 openMassInterviewModal={openMassInterviewModal}
                 handleBulkMoveToNextPhase={handleBulkMoveToNextPhase}
                 canMakeDecisions={canMakeDecisions}
@@ -1812,6 +1814,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                         handleView={handleView}
                         setProfileTarget={setProfileTarget}
                         canEditCandidates={canEditCandidates}
+                        canMovePhase={canMovePhase}
                         handleEdit={handleEdit}
                         isProfileSharedCandidate={isProfileSharedCandidate}
                         handleMoveToNextPhase={handleMoveToNextPhase}

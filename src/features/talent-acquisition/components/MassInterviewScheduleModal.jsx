@@ -8,6 +8,7 @@ import { renderTemplateBody, resolveTemplate } from '@/features/email/utils/temp
 import { formatInterviewDate, toIsoFromLocalDatetime } from '@/features/talent-acquisition/utils/candidateHelpers';
 
 const INTERVIEW_MODES = [
+    'AI Screening',
     'Video Call',
     'Google Meet',
     'MS Teams',
@@ -183,7 +184,7 @@ const MassInterviewScheduleModal = ({
         candidateSchedules[candId] || {
             date: '',
             time: '',
-            interviewMode: 'Google Meet',
+            interviewMode: 'AI Screening',
             meetingLink: ''
         }
     ), [candidateSchedules]);
@@ -193,7 +194,7 @@ const MassInterviewScheduleModal = ({
             const existing = prev[candId] || {
                 date: '',
                 time: '',
-                interviewMode: 'Google Meet',
+                interviewMode: 'AI Screening',
                 meetingLink: ''
             };
             return {

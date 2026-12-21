@@ -358,11 +358,13 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
         || user?.permissions?.includes('ta.candidate.manage.all')
         || user?.permissions?.includes('ta.candidate.edit'));
     const canMakeDecisions = !isSharedViewOnly && (isAdmin
-        || user?.permissions?.includes('ta.edit')
-        || user?.permissions?.includes('ta.candidate.manage.assigned')
+        || user?.permissions?.includes('*')
         || user?.permissions?.includes('ta.candidate.manage.all')
-        || user?.permissions?.includes('ta.candidate.edit')
         || user?.permissions?.includes('ta.candidate.make_decision'));
+    const canMovePhase = !isSharedViewOnly && (isAdmin
+        || user?.permissions?.includes('*')
+        || user?.permissions?.includes('ta.candidate.manage.all')
+        || user?.permissions?.includes('ta.candidate.move_phase'));
     const canManualAdvance = !isSharedViewOnly && (isAdmin || canEdit);
     const canCreate = !isSharedViewOnly && (isAdmin
         || user?.permissions?.includes('ta.candidate.manage.assigned')
@@ -1676,7 +1678,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                     </button>
                                 )}
 
-                                {canEdit && selectedCandidateIds.length > 0 && nextPhase && Number(activePhaseOrder) !== 2 && (
+                                {canMovePhase && selectedCandidateIds.length > 0 && nextPhase && Number(activePhaseOrder) !== 2 && (
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -2454,7 +2456,7 @@ const DynamicPhaseView = ({ hiringRequest, filterInterviewRound = '', onRefreshP
                                                                             Move to Previous Phase
                                                                         </button>
                                                                     )}
-                                                                    {isActiveInViewedPhase && nextPhase && Number(activePhaseOrder) !== 2 && (
+                                                                    {canMovePhase && isActiveInViewedPhase && nextPhase && Number(activePhaseOrder) !== 2 && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => {

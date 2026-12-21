@@ -81,6 +81,10 @@ const InterviewRoundCellCard = ({ round, roundName, onClick }) => {
         return <span className="inline-block bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold text-[10px]">Scheduled</span>;
     })();
 
+    const hasAiScreeningScore = round.aiScreeningScore !== undefined
+        && round.aiScreeningScore !== null
+        && round.aiScreeningScore !== '';
+
     const feedbackText = round.feedback || round.comments || round.interviewerFeedback || null;
     const truncatedFeedback = (() => {
         if (!feedbackText) return null;
@@ -92,7 +96,7 @@ const InterviewRoundCellCard = ({ round, roundName, onClick }) => {
     return (
         <div
             onClick={onClick}
-            className="bg-white rounded-lg p-2.5 border border-slate-200/80 shadow-2xs text-left min-w-[160px] max-w-[200px] h-[145px] flex flex-col justify-between my-1 cursor-pointer hover:border-blue-400 hover:shadow-md hover:scale-[1.01] transition-all"
+            className="bg-white rounded-lg p-2.5 border border-slate-200/80 shadow-2xs text-left min-w-[160px] max-w-[200px] min-h-[145px] flex flex-col justify-between my-1 cursor-pointer hover:border-blue-400 hover:shadow-md hover:scale-[1.01] transition-all"
         >
             <div className="flex flex-col gap-0.5">
                 <div className="font-bold text-[11px] text-slate-800 border-b border-slate-100 pb-1 truncate">
@@ -113,6 +117,13 @@ const InterviewRoundCellCard = ({ round, roundName, onClick }) => {
                         {ratingText}
                     </span>
                 </div>
+
+                {hasAiScreeningScore && (
+                    <div className="text-[10px] text-slate-600 truncate">
+                        <span className="text-slate-500 font-medium">AI Screening:</span>{' '}
+                        <span className="font-bold text-indigo-600">{round.aiScreeningScore}</span>
+                    </div>
+                )}
 
                 <div className="text-[10px] text-slate-600 flex items-center gap-1">
                     <span className="text-slate-500 font-medium">Result:</span>
@@ -159,6 +170,7 @@ const CandidateTableRow = ({
     canEditCandidates,
     handleEdit,
     isProfileSharedCandidate,
+    canMovePhase = false,
     handleMoveToNextPhase,
     canBulkTransfer,
     openTransferModal,
@@ -655,7 +667,7 @@ const CandidateTableRow = ({
                             </button>
                         )}
 
-                        {activePhase === 1 && !isProfileSharedCandidate(candidate) && canEditCandidates && (
+                        {activePhase === 1 && !isProfileSharedCandidate(candidate) && canMovePhase && (
                             <button
                                 onClick={() => {
                                     handleMoveToNextPhase(candidate._id);
