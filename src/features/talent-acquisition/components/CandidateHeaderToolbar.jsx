@@ -48,6 +48,7 @@ const CandidateHeaderToolbar = ({
     canBulkTransfer,
     openTransferModal,
     canEditCandidates,
+    canMovePhase = false,
     openMassInterviewModal,
     handleBulkMoveToNextPhase,
     canMakeDecisions,
@@ -589,7 +590,7 @@ const CandidateHeaderToolbar = ({
                                 </button>
                             )}
 
-                            {canEditCandidates && selectedCandidateIds.length > 0 && Number(activePhase) !== 2 && (
+                            {canMovePhase && selectedCandidateIds.length > 0 && Number(activePhase) !== 2 && (
                                 <button
                                     type="button"
                                     onClick={() => {

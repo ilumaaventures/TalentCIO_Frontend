@@ -506,7 +506,11 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
             toast.error('Decision Result is required');
             return;
         }
-        if (!evaluationForm.feedback) {
+        const targetRound = candidate?.interviewRounds?.find((r) => String(r._id) === String(roundId));
+        const hasAiScreeningScore = targetRound?.aiScreeningScore !== undefined
+            && targetRound?.aiScreeningScore !== null
+            && targetRound?.aiScreeningScore !== '';
+        if (!evaluationForm.feedback && !hasAiScreeningScore) {
             toast.error('Feedback is required');
             return;
         }
@@ -531,7 +535,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
         } finally {
             setActionLoading(false);
         }
-    }, [candidateId, evaluationForm, fetchCandidate, onUpdate]);
+    }, [candidate, candidateId, evaluationForm, fetchCandidate, onUpdate]);
 
     const handlePhase3DecisionChange = async (newDecision) => {
         try {

@@ -54,6 +54,7 @@ const InterviewFeedbackModal = ({
             initialRows[cand._id] = {
                 roundId: defaultRound?._id || '__new__',
                 status: defaultRound ? mapExistingStatusToValue(defaultRound.status) : 'Passed',
+                aiScreeningScore: defaultRound?.aiScreeningScore ?? '',
                 feedback: defaultRound?.feedback || ''
             };
         }
@@ -63,7 +64,7 @@ const InterviewFeedbackModal = ({
     const updateRow = useCallback((candId, patch) => {
         setRows((prev) => ({
             ...prev,
-            [candId]: { ...(prev[candId] || { roundId: '__new__', status: 'Passed', feedback: '' }), ...patch }
+            [candId]: { ...(prev[candId] || { roundId: '__new__', status: 'Passed', aiScreeningScore: '', feedback: '' }), ...patch }
         }));
     }, []);
 
@@ -73,6 +74,7 @@ const InterviewFeedbackModal = ({
         updateRow(cand._id, {
             roundId: nextRoundId,
             status: found ? mapExistingStatusToValue(found.status) : 'Passed',
+            aiScreeningScore: found?.aiScreeningScore ?? '',
             feedback: found?.feedback || ''
         });
     };
@@ -85,8 +87,16 @@ const InterviewFeedbackModal = ({
 
         for (const cand of selectedCandidates) {
             const row = rows[cand._id];
-            if (!row || !String(row.feedback || '').trim()) {
-                toast.error(`Please enter interview feedback for ${cand.candidateName}`);
+            const availRounds = getCandidateRoundsForModal(cand, activePhase);
+            const selectedRound = availRounds.find((r) => String(r._id) === String(row?.roundId));
+            const rawAiScore = String(row?.aiScreeningScore ?? '').trim();
+            const hasAiScreeningScore = (rawAiScore !== '' && !isNaN(Number(rawAiScore)))
+                || (selectedRound?.aiScreeningScore !== undefined
+                    && selectedRound?.aiScreeningScore !== null
+                    && selectedRound?.aiScreeningScore !== '');
+
+            if (!row || (!hasAiScreeningScore && !String(row.feedback || '').trim())) {
+                toast.error(`Please enter interview feedback or AI screening score for ${cand.candidateName}`);
                 return;
             }
         }
@@ -112,9 +122,11 @@ const InterviewFeedbackModal = ({
                         targetRoundId = lastRound._id;
                     }
 
+                    const rawAiScore = String(row.aiScreeningScore ?? '').trim();
                     return api.patch(`/ta/candidates/${cand._id}/rounds/${targetRoundId}/evaluate`, {
                         status: row.status,
-                        feedback: String(row.feedback).trim()
+                        feedback: String(row.feedback || '').trim(),
+                        ...(rawAiScore !== '' && !isNaN(Number(rawAiScore)) ? { aiScreeningScore: Number(rawAiScore) } : {})
                     });
                 })
             );
@@ -146,7 +158,7 @@ const InterviewFeedbackModal = ({
 
     return createPortal(
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/55 px-3 sm:px-4 py-4 backdrop-blur-xs">
-            <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 {/* Header */}
                 <div className="flex items-start justify-between border-b border-slate-200 px-5 py-3.5">
                     <div>
@@ -177,15 +189,22 @@ const InterviewFeedbackModal = ({
                                     <th className="px-3.5 py-2.5">Candidate</th>
                                     <th className="px-3.5 py-2.5">Round</th>
                                     <th className="px-3.5 py-2.5">Decision</th>
+                                    <th className="px-3.5 py-2.5 whitespace-nowrap">AI Screening Score</th>
                                     <th className="px-3.5 py-2.5">
-                                        Feedback <span className="text-rose-500">*</span>
+                                        Feedback
                                     </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {selectedCandidates.map((cand) => {
                                     const availRounds = getCandidateRoundsForModal(cand, activePhase);
-                                    const row = rows[cand._id] || { roundId: '__new__', status: 'Passed', feedback: '' };
+                                    const row = rows[cand._id] || { roundId: '__new__', status: 'Passed', aiScreeningScore: '', feedback: '' };
+                                    const selectedRound = availRounds.find((r) => String(r._id) === String(row.roundId));
+                                    const rawAiScore = String(row.aiScreeningScore ?? '').trim();
+                                    const hasAiScreeningScore = (rawAiScore !== '' && !isNaN(Number(rawAiScore)))
+                                        || (selectedRound?.aiScreeningScore !== undefined
+                                            && selectedRound?.aiScreeningScore !== null
+                                            && selectedRound?.aiScreeningScore !== '');
                                     return (
                                         <tr key={cand._id} className="align-top hover:bg-slate-50/50">
                                             <td className="px-3.5 py-2.5 whitespace-nowrap">
@@ -222,12 +241,25 @@ const InterviewFeedbackModal = ({
                                                     ))}
                                                 </select>
                                             </td>
+                                            <td className="px-3.5 py-2.5">
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="any"
+                                                    value={row.aiScreeningScore ?? ''}
+                                                    onChange={(e) => updateRow(cand._id, { aiScreeningScore: e.target.value })}
+                                                    placeholder="Score"
+                                                    className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500"
+                                                />
+                                            </td>
                                             <td className="px-3.5 py-2.5 w-full min-w-56">
                                                 <textarea
                                                     rows={2}
                                                     value={row.feedback}
                                                     onChange={(e) => updateRow(cand._id, { feedback: e.target.value })}
-                                                    placeholder="Enter interview feedback..."
+                                                    placeholder={hasAiScreeningScore
+                                                        ? 'Optional (AI Screening Score provided)'
+                                                        : 'Enter interview feedback...'}
                                                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 resize-y"
                                                 />
                                             </td>

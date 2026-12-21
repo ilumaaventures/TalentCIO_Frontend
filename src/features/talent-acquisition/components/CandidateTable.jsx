@@ -69,6 +69,7 @@ const CandidateTable = ({
     canEditCandidates,
     handleEdit,
     isProfileSharedCandidate,
+    canMovePhase = false,
     handleMoveToNextPhase,
     canBulkTransfer,
     openTransferModal,
@@ -431,7 +432,7 @@ const CandidateTable = ({
                                 )}
                             </div>
                         )}
-                        {canEditCandidates && handleBulkMoveToNextPhase && Number(activePhase) !== 2 && Number(activePhase) < 3 && (
+                        {canMovePhase && handleBulkMoveToNextPhase && Number(activePhase) !== 2 && Number(activePhase) < 3 && (
                             <button
                                 type="button"
                                 onClick={handleBulkMoveToNextPhase}
@@ -597,6 +598,7 @@ const CandidateTable = ({
                                 canEditCandidates={canEditCandidates}
                                 handleEdit={handleEdit}
                                 isProfileSharedCandidate={isProfileSharedCandidate}
+                                canMovePhase={canMovePhase}
                                 handleMoveToNextPhase={handleMoveToNextPhase}
                                 canBulkTransfer={canBulkTransfer}
                                 openTransferModal={openTransferModal}
@@ -751,6 +753,7 @@ const CandidateTable = ({
                                         canEditCandidates={canEditCandidates}
                                         handleEdit={handleEdit}
                                         isProfileSharedCandidate={isProfileSharedCandidate}
+                                        canMovePhase={canMovePhase}
                                         handleMoveToNextPhase={handleMoveToNextPhase}
                                         canBulkTransfer={canBulkTransfer}
                                         openTransferModal={openTransferModal}
