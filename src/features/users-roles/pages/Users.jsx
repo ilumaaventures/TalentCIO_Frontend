@@ -956,6 +956,7 @@ const Users = () => {
                 rateCard: mergedSalary.rateCard || [],
                 ptState: mergedSalary.ptState || '',
                 customAllowances: customAllowancesList,
+                bonuses: mergedSalary.bonuses || [],
                 customDeductions: customDeductionsList,
                 otherAllowances: customAllowancesList,
                 otherDeductions: customDeductionsList,

@@ -282,35 +282,40 @@ const SalaryPreviewCard = ({ formData, config }) => {
             const useComponents = salary.useSalaryComponents !== false && salary.useSalaryComponents !== 'false';
 
             const customAllowancesList = Array.isArray(salary.customAllowances) ? salary.customAllowances : [];
+            const bonusesList = Array.isArray(salary.bonuses) ? salary.bonuses : [];
 
-            const isBonusOrNonMonthly = (item) => {
+            const isNonMonthlyFreq = (item) => {
+                if (!item) return false;
+                const freq = String(item.frequency || '').toLowerCase();
+                return ['semi_annually', 'semi-annually', 'quarterly', 'annually', 'one_time'].includes(freq);
+            };
+
+            const isLegacyBonusItem = (item) => {
                 if (!item) return false;
                 const name = String(item.name || '').trim().toLowerCase();
-                const freq = String(item.frequency || '').toLowerCase();
-                return /bonus|variable|joining/i.test(name) || ['semi_annually', 'semi-annually', 'quarterly', 'annually', 'one_time'].includes(freq);
+                return /bonus|variable|joining/i.test(name);
             };
 
             const getAnnualVal = (item) => {
-                const amt = parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
-                const freq = String(item.frequency || 'semi_annually').toLowerCase();
-                if (freq === 'semi_annually' || freq === 'semi-annually') return amt * 2;
-                if (freq === 'quarterly') return amt * 4;
-                if (freq === 'monthly') return amt * 12;
-                return amt;
+                return parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
             };
 
-            const monthlyCustomAllowances = customAllowancesList.filter(item => !isBonusOrNonMonthly(item));
-            const bonusCustomAllowances = customAllowancesList.filter(item => isBonusOrNonMonthly(item));
+            const monthlyCustomAllowances = customAllowancesList.filter(item => item && !isNonMonthlyFreq(item) && !isLegacyBonusItem(item));
+            const periodicCustomAllowances = customAllowancesList.filter(item => item && isNonMonthlyFreq(item) && !isLegacyBonusItem(item));
+            const legacyBonusAllowances = customAllowancesList.filter(item => item && isLegacyBonusItem(item));
+            const allBonusesForPreview = [...bonusesList, ...legacyBonusAllowances];
 
             let totalAnnualBonusInCTC = 0;
-            bonusCustomAllowances.forEach(item => {
+            [...periodicCustomAllowances, ...allBonusesForPreview].forEach(item => {
                 if (item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false) {
-                    totalAnnualBonusInCTC += getAnnualVal(item);
+                    totalAnnualBonusInCTC += getAnnualVal(item, 'annually');
                 }
             });
 
-            const directBonus = parseFloat(String(salary.bonus || salary.joiningBonus || salary.variablePay || 0).replace(/[^0-9.]/g, '')) || 0;
-            totalAnnualBonusInCTC += directBonus;
+            const hasSalaryComponentBonus = (config?.salaryComponents || []).some(c => c.id === 'bonus' && c.type === 'earning');
+            const directBonusVal = hasSalaryComponentBonus ? 0 : (parseFloat(String(salary.bonus || 0).replace(/[^0-9.]/g, '')) || 0);
+            const directJoiningOrVar = parseFloat(String(salary.joiningBonus || salary.variablePay || 0).replace(/[^0-9.]/g, '')) || 0;
+            totalAnnualBonusInCTC += directBonusVal + directJoiningOrVar;
 
             const baseAnnualCTC = parseFloat(String(salary.annualCTC || '0').replace(/[^0-9.]/g, '')) || 0;
             const displayedAnnualCTC = baseAnnualCTC + totalAnnualBonusInCTC;
@@ -490,6 +495,9 @@ const SalaryPreviewCard = ({ formData, config }) => {
                                     <div key={idx} className="flex justify-between items-center py-1 border-b border-slate-50">
                                         <span className="text-slate-600 flex items-center gap-1.5 flex-wrap">
                                             <span>{item.name || 'Custom Allowance'}</span>
+                                            <span className="text-[9px] font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                                                will be paid monthly
+                                            </span>
                                             {item.addedInAnnualCTC !== false && (
                                                 <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded uppercase border border-emerald-200">
                                                     In CTC
@@ -619,40 +627,75 @@ const SalaryPreviewCard = ({ formData, config }) => {
                             </>
                         )}
 
-                        {bonusCustomAllowances.length > 0 && (
-                            <div className="pt-2 border-t border-slate-100">
-                                <div className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1.5 flex items-center justify-between">
-                                    <span>Annual CTC Components & Bonus</span>
-                                    <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                                        Added in Annual CTC
-                                    </span>
-                                </div>
-                                {bonusCustomAllowances.map((item, idx) => {
-                                    const amt = parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
-                                    const freq = String(item.frequency || 'semi_annually').toLowerCase();
-                                    const annualAmt = getAnnualVal(item);
-                                    let freqLabel = 'Annual';
-                                    if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = `Semi-Annually (₹${amt.toLocaleString('en-IN')} × 2)`;
-                                    else if (freq === 'quarterly') freqLabel = `Quarterly (₹${amt.toLocaleString('en-IN')} × 4)`;
-                                    else if (freq === 'monthly') freqLabel = `Monthly (₹${amt.toLocaleString('en-IN')} × 12)`;
-                                    else if (freq === 'one_time') freqLabel = 'One-Time';
-                                    return (
-                                        <div key={idx} className="flex justify-between items-center py-1 border-b border-slate-50 text-xs">
-                                            <span className="text-slate-600 flex items-center gap-1.5 flex-wrap">
-                                                <span className="font-semibold text-slate-800">{item.name || 'Bonus'}</span>
-                                                <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded uppercase border border-blue-200">
-                                                    {freqLabel}
-                                                </span>
-                                                {item.addedInAnnualCTC === false && (
-                                                    <span className="text-[9px] font-extrabold text-slate-500 bg-slate-100 px-1 py-0.2 rounded border border-slate-200">
-                                                        Outside CTC
-                                                    </span>
-                                                )}
+                        {(periodicCustomAllowances.length > 0 || allBonusesForPreview.length > 0) && (
+                            <div className="pt-2 border-t border-slate-100 space-y-2">
+                                {periodicCustomAllowances.length > 0 && (
+                                    <div>
+                                        <div className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1.5 flex items-center justify-between">
+                                            <span>Periodic Custom Allowances</span>
+                                            <span className="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                                                Frequency Based
                                             </span>
-                                            <span className="font-bold text-emerald-700">₹{annualAmt.toLocaleString('en-IN')}</span>
                                         </div>
-                                    );
-                                })}
+                                        {periodicCustomAllowances.map((item, idx) => {
+                                            const freq = String(item.frequency || 'annually').toLowerCase();
+                                            const annualAmt = getAnnualVal(item);
+                                            let freqLabel = 'will be paid annually';
+                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = 'will be paid in two equal tranche of six months';
+                                            else if (freq === 'quarterly') freqLabel = 'will be paid in four equal tranche of three months';
+                                            else if (freq === 'one_time') freqLabel = 'will be paid one-time';
+                                            const inCTC = item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false;
+                                            return (
+                                                <div key={`pc-${idx}`} className="flex justify-between items-center py-1 border-b border-slate-50 text-xs">
+                                                    <span className="text-slate-600 flex items-center gap-1.5 flex-wrap">
+                                                        <span className="font-semibold text-slate-800">{item.name || 'Custom Allowance'}</span>
+                                                        <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                                                            {freqLabel}
+                                                        </span>
+                                                        <span className={`text-[9px] font-extrabold px-1 py-0.2 rounded border ${inCTC ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-500 bg-slate-100 border-slate-200'}`}>
+                                                            {inCTC ? 'In CTC' : 'Outside CTC'}
+                                                        </span>
+                                                    </span>
+                                                    <span className="font-bold text-slate-800">₹{annualAmt.toLocaleString('en-IN')}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                                {allBonusesForPreview.length > 0 && (
+                                    <div>
+                                        <div className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1.5 flex items-center justify-between">
+                                            <span>Bonuses & Variable Pay</span>
+                                            <span className="text-[9px] font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                                                Annualized Bonus
+                                            </span>
+                                        </div>
+                                        {allBonusesForPreview.map((item, idx) => {
+                                            const freq = String(item.frequency || 'annually').toLowerCase();
+                                            const annualAmt = getAnnualVal(item);
+                                            let freqLabel = 'will be paid annually';
+                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = 'will be paid in two equal tranche of six months';
+                                            else if (freq === 'quarterly') freqLabel = 'will be paid in four equal tranche of three months';
+                                            else if (freq === 'monthly') freqLabel = 'will be paid monthly';
+                                            else if (freq === 'one_time') freqLabel = 'will be paid one-time';
+                                            const inCTC = item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false;
+                                            return (
+                                                <div key={`bn-${idx}`} className="flex justify-between items-center py-1 border-b border-slate-50 text-xs">
+                                                    <span className="text-slate-600 flex items-center gap-1.5 flex-wrap">
+                                                        <span className="font-semibold text-slate-800">{item.name || 'Bonus'}</span>
+                                                        <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                                                            {freqLabel}
+                                                        </span>
+                                                        <span className={`text-[9px] font-extrabold px-1 py-0.2 rounded border ${inCTC ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-500 bg-slate-100 border-slate-200'}`}>
+                                                            {inCTC ? 'In CTC' : 'Outside CTC'}
+                                                        </span>
+                                                    </span>
+                                                    <span className="font-bold text-emerald-700">₹{annualAmt.toLocaleString('en-IN')}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </div>
                         )}
 
