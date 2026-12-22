@@ -1524,15 +1524,22 @@ const ReviseSalaryDetailsTab = () => {
         try {
             setPreviewLetterLoading(true);
             const targetRevId = customRevId || currentRevisionId || 'latest';
+            const draftReason = singleReason === 'Other' ? singleCustomReason.trim() : singleReason;
             let response;
             if (employeeCustomFormat && !customRevId) {
                 response = await api.post(`/employees/${selectedUserId}/revisions/${targetRevId}/letter/download`, {
                     templateId: selectedTemplateId,
-                    customContent: employeeCustomFormat
+                    customContent: employeeCustomFormat,
+                    effectiveDate: singleEffectiveDate || undefined,
+                    reason: draftReason || undefined
                 }, { responseType: 'blob' });
             } else {
                 response = await api.get(`/employees/${selectedUserId}/revisions/${targetRevId}/letter/download`, {
-                    params: { templateId: selectedTemplateId },
+                    params: {
+                        templateId: selectedTemplateId,
+                        ...(!customRevId && singleEffectiveDate ? { effectiveDate: singleEffectiveDate } : {}),
+                        ...(!customRevId && draftReason ? { reason: draftReason } : {})
+                    },
                     responseType: 'blob'
                 });
             }
@@ -1579,15 +1586,22 @@ const ReviseSalaryDetailsTab = () => {
         try {
             setPreviewDownloading(true);
             const targetRevId = currentRevisionId || 'latest';
+            const draftReason = singleReason === 'Other' ? singleCustomReason.trim() : singleReason;
             let response;
             if (employeeCustomFormat) {
                 response = await api.post(`/employees/${selectedUserId}/revisions/${targetRevId}/letter/download`, {
                     templateId: selectedTemplateId,
-                    customContent: employeeCustomFormat
+                    customContent: employeeCustomFormat,
+                    effectiveDate: singleEffectiveDate || undefined,
+                    reason: draftReason || undefined
                 }, { responseType: 'blob' });
             } else {
                 response = await api.get(`/employees/${selectedUserId}/revisions/${targetRevId}/letter/download`, {
-                    params: { templateId: selectedTemplateId },
+                    params: {
+                        templateId: selectedTemplateId,
+                        ...(singleEffectiveDate ? { effectiveDate: singleEffectiveDate } : {}),
+                        ...(draftReason ? { reason: draftReason } : {})
+                    },
                     responseType: 'blob'
                 });
             }
