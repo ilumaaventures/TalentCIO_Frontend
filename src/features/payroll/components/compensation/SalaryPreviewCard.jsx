@@ -296,13 +296,8 @@ const SalaryPreviewCard = ({ formData, config }) => {
                 return /bonus|variable|joining/i.test(name);
             };
 
-            const getAnnualVal = (item, defaultFreq = 'semi_annually') => {
-                const amt = parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
-                const freq = String(item.frequency || defaultFreq).toLowerCase();
-                if (freq === 'semi_annually' || freq === 'semi-annually') return amt * 2;
-                if (freq === 'quarterly') return amt * 4;
-                if (freq === 'monthly') return amt * 12;
-                return amt;
+            const getAnnualVal = (item) => {
+                return parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
             };
 
             const monthlyCustomAllowances = customAllowancesList.filter(item => item && !isNonMonthlyFreq(item) && !isLegacyBonusItem(item));
@@ -643,12 +638,11 @@ const SalaryPreviewCard = ({ formData, config }) => {
                                             </span>
                                         </div>
                                         {periodicCustomAllowances.map((item, idx) => {
-                                            const amt = parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
                                             const freq = String(item.frequency || 'annually').toLowerCase();
-                                            const annualAmt = getAnnualVal(item, 'annually');
+                                            const annualAmt = getAnnualVal(item);
                                             let freqLabel = 'will be paid annually';
-                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = `will be paid in two equal tranche of six months (₹${amt.toLocaleString('en-IN')} × 2)`;
-                                            else if (freq === 'quarterly') freqLabel = `will be paid in four equal tranche of three months (₹${amt.toLocaleString('en-IN')} × 4)`;
+                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = 'will be paid in two equal tranche of six months';
+                                            else if (freq === 'quarterly') freqLabel = 'will be paid in four equal tranche of three months';
                                             else if (freq === 'one_time') freqLabel = 'will be paid one-time';
                                             const inCTC = item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false;
                                             return (
@@ -677,13 +671,12 @@ const SalaryPreviewCard = ({ formData, config }) => {
                                             </span>
                                         </div>
                                         {allBonusesForPreview.map((item, idx) => {
-                                            const amt = parseFloat(String(item.amount || 0).replace(/[^0-9.]/g, '')) || 0;
                                             const freq = String(item.frequency || 'annually').toLowerCase();
-                                            const annualAmt = getAnnualVal(item, 'annually');
+                                            const annualAmt = getAnnualVal(item);
                                             let freqLabel = 'will be paid annually';
-                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = `will be paid in two equal tranche of six months (₹${amt.toLocaleString('en-IN')} × 2)`;
-                                            else if (freq === 'quarterly') freqLabel = `will be paid in four equal tranche of three months (₹${amt.toLocaleString('en-IN')} × 4)`;
-                                            else if (freq === 'monthly') freqLabel = `will be paid monthly (₹${amt.toLocaleString('en-IN')} × 12)`;
+                                            if (freq === 'semi_annually' || freq === 'semi-annually') freqLabel = 'will be paid in two equal tranche of six months';
+                                            else if (freq === 'quarterly') freqLabel = 'will be paid in four equal tranche of three months';
+                                            else if (freq === 'monthly') freqLabel = 'will be paid monthly';
                                             else if (freq === 'one_time') freqLabel = 'will be paid one-time';
                                             const inCTC = item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false;
                                             return (

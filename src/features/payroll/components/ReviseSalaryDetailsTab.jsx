@@ -52,7 +52,9 @@ import {
     ArrowUp,
     ArrowDown,
     ListOrdered,
-    GripVertical
+    GripVertical,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react';
 import CompensationFormSection from './compensation/CompensationFormSection';
 import DocPreviewer from '@/components/common/DocPreviewer';
@@ -246,11 +248,11 @@ const computeAnnexureRows = (salary = {}, config = {}) => {
         const amt = parseN(item.amount);
         const freq = String(item.frequency || defaultFreq).toLowerCase();
         const scheduleNote = getPayoutScheduleNote(freq);
-        if (freq === 'quarterly') return { amt, annual: amt * 4, label: scheduleNote, freq };
-        if (freq === 'semi_annually' || freq === 'semi-annually') return { amt, annual: amt * 2, label: scheduleNote, freq };
+        if (freq === 'quarterly') return { amt, annual: amt, label: scheduleNote, freq };
+        if (freq === 'semi_annually' || freq === 'semi-annually') return { amt, annual: amt, label: scheduleNote, freq };
         if (freq === 'annually') return { amt, annual: amt, label: scheduleNote, freq };
         if (freq === 'one_time') return { amt, annual: amt, label: scheduleNote, freq };
-        return { amt, annual: amt * 12, label: scheduleNote, freq: 'monthly' };
+        return { amt, annual: amt, label: scheduleNote, freq: 'monthly' };
     };
 
     let bonusFromCustom = 0;
@@ -559,6 +561,10 @@ const ReviseSalaryDetailsTab = () => {
     const [savingSalaryAndProceeding, setSavingSalaryAndProceeding] = useState(false);
     const [currentRevisionId, setCurrentRevisionId] = useState(null);
     const [employeeRevisions, setEmployeeRevisions] = useState([]);
+    const [revisionLogsPage, setRevisionLogsPage] = useState(1);
+    const [revisionLogsTotal, setRevisionLogsTotal] = useState(0);
+    const [revisionLogsTotalPages, setRevisionLogsTotalPages] = useState(1);
+    const REVISION_LOGS_PAGE_SIZE = 10;
     const [loadingRevisions, setLoadingRevisions] = useState(false);
 
     // Single letter dispatch options
@@ -1095,6 +1101,9 @@ const ReviseSalaryDetailsTab = () => {
         if (!userId) {
             setSelectedEmployeeProfile(null);
             setEmployeeRevisions([]);
+            setRevisionLogsPage(1);
+            setRevisionLogsTotal(0);
+            setRevisionLogsTotalPages(1);
             return;
         }
 
@@ -1118,7 +1127,9 @@ const ReviseSalaryDetailsTab = () => {
 
             const [profileRes, revisionsRes] = await Promise.allSettled([
                 api.get(`/dossier/${userId}`),
-                api.get(`/employees/${userId}/revisions`)
+                api.get(`/employees/${userId}/revisions`, {
+                    params: { page: 1, limit: REVISION_LOGS_PAGE_SIZE }
+                })
             ]);
 
             let profileData = null;
@@ -1128,7 +1139,14 @@ const ReviseSalaryDetailsTab = () => {
             }
 
             if (revisionsRes.status === 'fulfilled') {
-                setEmployeeRevisions(revisionsRes.value.data?.revisions || []);
+                const revData = revisionsRes.value.data || {};
+                const list = revData.revisions || [];
+                const total = Number(revData.total ?? revData.count ?? list.length) || list.length;
+                const totalPages = Math.max(1, Number(revData.totalPages) || Math.ceil(total / REVISION_LOGS_PAGE_SIZE));
+                setEmployeeRevisions(list);
+                setRevisionLogsTotal(total);
+                setRevisionLogsTotalPages(totalPages);
+                setRevisionLogsPage(1);
             }
 
             const comp = profileData?.compensation || profileData?.employeeProfile?.compensation || {};
@@ -1182,6 +1200,30 @@ const ReviseSalaryDetailsTab = () => {
             setLoadingRevisions(false);
         }
     }, [calculateSalaryBreakdown]);
+
+    const handleRevisionLogsPageChange = useCallback(async (nextPage) => {
+        if (!selectedUserId) return;
+        const clamped = Math.max(1, Math.min(nextPage, revisionLogsTotalPages));
+        try {
+            setLoadingRevisions(true);
+            const res = await api.get(`/employees/${selectedUserId}/revisions`, {
+                params: { page: clamped, limit: REVISION_LOGS_PAGE_SIZE }
+            });
+            const revData = res.data || {};
+            const list = revData.revisions || [];
+            const total = Number(revData.total ?? revData.count ?? list.length) || 0;
+            const totalPages = Math.max(1, Number(revData.totalPages) || Math.ceil(total / REVISION_LOGS_PAGE_SIZE));
+            setEmployeeRevisions(list);
+            setRevisionLogsTotal(total);
+            setRevisionLogsTotalPages(totalPages);
+            setRevisionLogsPage(Number(revData.page) || clamped);
+        } catch (err) {
+            console.error('Failed to load revision logs page:', err);
+            toast.error('Failed to load revision logs page');
+        } finally {
+            setLoadingRevisions(false);
+        }
+    }, [selectedUserId, revisionLogsTotalPages]);
 
     const handleSelectEmployee = (userId) => {
         setSelectedUserId(userId);
@@ -4171,14 +4213,19 @@ const ReviseSalaryDetailsTab = () => {
                                 )}
 
                                 {/* Revision History Table for Selected Employee */}
-                                {employeeRevisions.length > 0 && (
+                                {(employeeRevisions.length > 0 || revisionLogsTotal > 0) && (
                                     <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                                            <History size={14} className="text-blue-600" />
-                                            <span>Past Revision Logs for this Employee ({employeeRevisions.length})</span>
-                                        </h4>
+                                        <div className="flex items-center justify-between flex-wrap gap-2">
+                                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                                <History size={14} className="text-blue-600" />
+                                                <span>Past Revision Logs for this Employee ({revisionLogsTotal || employeeRevisions.length})</span>
+                                            </h4>
+                                            <span className="text-[11px] font-medium text-slate-500">
+                                                Showing {(revisionLogsPage - 1) * REVISION_LOGS_PAGE_SIZE + 1}–{Math.min((revisionLogsPage - 1) * REVISION_LOGS_PAGE_SIZE + employeeRevisions.length, revisionLogsTotal || employeeRevisions.length)} of {revisionLogsTotal || employeeRevisions.length}
+                                            </span>
+                                        </div>
 
-                                        <div className="overflow-x-auto">
+                                        <div className={`overflow-x-auto ${loadingRevisions ? 'opacity-60 pointer-events-none' : ''}`}>
                                             <table className="w-full text-left text-xs">
                                                 <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
                                                     <tr>
@@ -4253,6 +4300,49 @@ const ReviseSalaryDetailsTab = () => {
                                                 </tbody>
                                             </table>
                                         </div>
+
+                                        {revisionLogsTotalPages > 1 && (
+                                            <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                                                <span className="text-slate-500 font-medium">
+                                                    Page {revisionLogsPage} of {revisionLogsTotalPages}
+                                                </span>
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRevisionLogsPageChange(revisionLogsPage - 1)}
+                                                        disabled={revisionLogsPage <= 1 || loadingRevisions}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                    >
+                                                        <ChevronLeft size={14} />
+                                                        <span>Previous</span>
+                                                    </button>
+                                                    {Array.from({ length: revisionLogsTotalPages }, (_, idx) => idx + 1).map(pageNum => (
+                                                        <button
+                                                            key={pageNum}
+                                                            type="button"
+                                                            onClick={() => handleRevisionLogsPageChange(pageNum)}
+                                                            disabled={loadingRevisions}
+                                                            className={`w-7 h-7 rounded-lg text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                                                                pageNum === revisionLogsPage
+                                                                    ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                                                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                                            }`}
+                                                        >
+                                                            {pageNum}
+                                                        </button>
+                                                    ))}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRevisionLogsPageChange(revisionLogsPage + 1)}
+                                                        disabled={revisionLogsPage >= revisionLogsTotalPages || loadingRevisions}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                    >
+                                                        <span>Next</span>
+                                                        <ChevronRight size={14} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
