@@ -101,6 +101,13 @@ export const createDefaultSalaryData = (breakup = {}, comp = {}, user = null, co
       payoutMonths: Array.isArray(item.payoutMonths) ? item.payoutMonths.map(Number).filter(m => m >= 1 && m <= 12) : [],
       addedInAnnualCTC: item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false,
     })),
+    bonuses: (Array.isArray(breakup.bonuses) ? breakup.bonuses : []).map(item => ({
+      name: item.name || '',
+      amount: item.amount || 0,
+      frequency: item.frequency || 'annually',
+      payoutMonths: Array.isArray(item.payoutMonths) ? item.payoutMonths.map(Number).filter(m => m >= 1 && m <= 12) : [],
+      addedInAnnualCTC: item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false,
+    })),
     customDeductions: (Array.isArray(breakup.customDeductions) ? breakup.customDeductions : (Array.isArray(breakup.otherDeductions) ? breakup.otherDeductions : [])).map(item => ({
       name: item.name || '',
       amount: item.amount || 0,
@@ -472,6 +479,7 @@ export const buildMasterSalaryStructure = (source = {}, configInput = {}) => {
   const gratuityInCTC = (gratuityEnabled && includeGratuityInCTC) ? gratuity : 0;
 
   const otherAllowances = source.salaryStructure?.otherAllowances || source.otherAllowances || (Array.isArray(source.customAllowances) ? source.customAllowances : []);
+  const bonusesList = Array.isArray(source.bonuses) ? source.bonuses : (Array.isArray(source.salaryStructure?.bonuses) ? source.salaryStructure.bonuses : []);
   const customAllowanceVal = (!Array.isArray(source.customAllowances) && !isNaN(Number(source.customAllowances))) ? Number(source.customAllowances) : 0;
   const customAllowInCTC = source.customAllowancesInCTC !== false;
 
@@ -494,7 +502,10 @@ export const buildMasterSalaryStructure = (source = {}, configInput = {}) => {
   // Monthly allowances: regular monthly additions that affect monthly gross & net take-home
   const monthlyOtherAllowances = otherAllowances.filter(item => item && !isBonusOrNonMonthly(item));
   // Annual/Bonus allowances: added into Annual CTC, NOT into monthly gross or take-home
-  const annualBonusAllowances = otherAllowances.filter(item => item && isBonusOrNonMonthly(item));
+  const annualBonusAllowances = [
+    ...otherAllowances.filter(item => item && isBonusOrNonMonthly(item)),
+    ...bonusesList.filter(Boolean)
+  ];
 
   const otherAllowancesInCTC = monthlyOtherAllowances.filter(item => item && (item.addedInAnnualCTC !== false && item.inCTC !== false && item.includeInCTC !== false));
   const otherAllowancesInCTCSum = roundAmount(
@@ -1103,7 +1114,9 @@ export const buildPayrollSnapshot = (employee, configInput, attendance, adjustme
 
     const dayMaster = buildMasterSalaryStructure(daySource, config);
     dailyStructures.push(dayMaster);
-    dailyOtherAllowances.push(daySource.salaryStructure?.otherAllowances || []);
+    const dayAllowances = daySource.salaryStructure?.otherAllowances || daySource.salaryStructure?.customAllowances || [];
+    const dayBonuses = daySource.salaryStructure?.bonuses || daySource.bonuses || [];
+    dailyOtherAllowances.push([...dayAllowances, ...dayBonuses]);
     dailyOtherDeductions.push(daySource.deductions?.otherDeductions || []);
   }
 

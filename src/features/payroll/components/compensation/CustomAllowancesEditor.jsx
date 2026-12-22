@@ -137,7 +137,7 @@ const CustomAllowancesEditor = ({ formData, calculateSalaryBreakdown }) => {
                                     <div className="flex-1 min-w-[130px]">
                                         <input
                                             type="text"
-                                            placeholder="e.g. Bonus, Children Education"
+                                            placeholder="e.g. Children Education, Uniform Allowance"
                                             value={item.name || ''}
                                             onChange={(e) => handleNameChange(idx, e.target.value)}
                                             className="w-full px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-2xs placeholder:text-slate-400"

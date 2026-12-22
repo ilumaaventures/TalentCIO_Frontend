@@ -238,11 +238,14 @@ const PayrollSettings = ({ embed = false, onSave }) => {
       const updated = { ...copy[index], [field]: value };
       if (field === 'linkedTo' && value === 'remainder') {
         updated.linkValue = 0;
+        updated.includeInCTC = true;
       }
       if (field === 'type') {
-        if (value === 'deduction' && updated.includeInCTC === undefined) {
+        if (value === 'deduction') {
+          updated.deductFromFlexi = false;
           updated.includeInCTC = false;
-        } else if (value === 'earning' && updated.includeInCTC === undefined) {
+        } else if (value === 'earning') {
+          updated.deductFromFlexi = false;
           updated.includeInCTC = true;
         }
       }

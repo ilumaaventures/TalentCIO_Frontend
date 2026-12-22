@@ -80,6 +80,7 @@ export const SalaryTab = ({
             hraPercent: breakup.hraPercent !== undefined && breakup.hraPercent !== null ? Number(breakup.hraPercent) : null,
             vpfPercent: breakup.vpfPercent !== undefined && breakup.vpfPercent !== null ? Number(breakup.vpfPercent) : null,
             customAllowances: breakup.customAllowances || breakup.otherAllowances || [],
+            bonuses: breakup.bonuses || [],
             customDeductions: breakup.customDeductions || breakup.otherDeductions || [],
             rateCard: breakup.rateCard || [],
             insuranceAmount: data.compensation?.insuranceAmount || 0,
