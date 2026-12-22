@@ -141,12 +141,25 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     ? Object.fromEntries(comp.salaryBreakup)
     : (comp.salaryBreakup || {});
 
+  const ec = slip.employerContributions || {};
   const isPfEnabled = slip.isPfEnabled !== undefined
     ? slip.isPfEnabled
-    : (comp.pfEnabled !== undefined ? comp.pfEnabled : (rawBreakup.pfEnabled !== false && pfNumber && pfNumber !== 'NA'));
+    : (comp.pfEnabled !== undefined
+        ? comp.pfEnabled
+        : (rawBreakup.pfEnabled !== false && (
+            Boolean(pfNumber && pfNumber !== 'NA') ||
+            Number(ec.pfEmployer || rawBreakup.pfEmployer || 0) > 0 ||
+            Number(slip.deductions?.pfEmployee || slip.deductions?.pf || rawBreakup.pfEmployee || 0) > 0
+          )));
   const isEsiEnabled = slip.isEsiEnabled !== undefined
     ? slip.isEsiEnabled
-    : (comp.esiEnabled !== undefined ? comp.esiEnabled : (rawBreakup.esiEnabled !== false && esiNumber && esiNumber !== 'NA'));
+    : (comp.esiEnabled !== undefined
+        ? comp.esiEnabled
+        : (rawBreakup.esiEnabled !== false && (
+            Boolean(esiNumber && esiNumber !== 'NA') ||
+            Number(ec.esiEmployer || rawBreakup.esiEmployer || 0) > 0 ||
+            Number(slip.deductions?.esiEmployee || slip.deductions?.esi || rawBreakup.esiEmployee || 0) > 0
+          )));
   const isPtEnabled = slip.isPtEnabled !== undefined
     ? slip.isPtEnabled
     : (comp.ptEnabled !== undefined ? comp.ptEnabled : (rawBreakup.ptEnabled !== false));
@@ -215,6 +228,31 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     || slip.companyLogo
     || '';
 
+  const effectiveSalaryComponents = (Array.isArray(slip.salaryComponents) && slip.salaryComponents.length > 0)
+    ? slip.salaryComponents
+    : (companyConfig?.salaryComponents || []);
+
+  const isLtaCompDef = (c) =>
+    c?.id === 'lta' ||
+    (c?.id && String(c.id).toLowerCase() === 'lta') ||
+    (c?.name && String(c.name).toLowerCase() === 'lta') ||
+    (c?.name && String(c.name).toLowerCase().includes('leave travel'));
+
+  const isInsCompDef = (c) =>
+    c?.id === 'medical_insurance' ||
+    c?.id === 'insurance' ||
+    c?.id === 'insuranceAmount' ||
+    (c?.name && String(c.name).toLowerCase().includes('insurance'));
+
+  const formatCompLabel = (key) => {
+    const def = effectiveSalaryComponents.find((c) => c.id === key);
+    if (def?.name) return def.name;
+    return String(key || '')
+      .replace(/_/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  };
+
   // 4. Resolve Dynamic Earnings List
   let earningsList = [];
 
@@ -231,13 +269,14 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     }));
   } else if (slip.earnings && typeof slip.earnings === 'object' && !comps) {
     const e = slip.earnings;
+    const ltaComp = effectiveSalaryComponents.find(isLtaCompDef);
     if (e.basic > 0) earningsList.push({ id: 'basic', name: 'Basic Salary', rate: e.basic, monthly: e.basic, arrear: '-', total: e.basic });
     if (e.hra > 0) earningsList.push({ id: 'hra', name: 'House Rent Allowance (HRA)', rate: e.hra, monthly: e.hra, arrear: '-', total: e.hra });
     if (e.specialAllowance > 0) earningsList.push({ id: 'special', name: 'Special Allowance', rate: e.specialAllowance, monthly: e.specialAllowance, arrear: '-', total: e.specialAllowance });
     if (e.flexiAmount > 0) earningsList.push({ id: 'flexi', name: 'Flexi Allowance', rate: e.flexiAmount, monthly: e.flexiAmount, arrear: '-', total: e.flexiAmount });
     if (e.broadband > 0) earningsList.push({ id: 'broadband', name: 'Broadband Allowance', rate: e.broadband, monthly: e.broadband, arrear: '-', total: e.broadband });
     if (e.petrol > 0) earningsList.push({ id: 'petrol', name: 'Petrol / Fuel Allowance', rate: e.petrol, monthly: e.petrol, arrear: '-', total: e.petrol });
-    if (e.lta > 0) earningsList.push({ id: 'lta', name: 'Leave Travel Allowance (LTA)', rate: e.lta, monthly: e.lta, arrear: '-', total: e.lta });
+    if (e.lta > 0 && (!ltaComp || ltaComp.type !== 'deduction')) earningsList.push({ id: 'lta', name: ltaComp?.name || 'Leave Travel Allowance (LTA)', rate: e.lta, monthly: e.lta, arrear: '-', total: e.lta });
     if (e.conveyance > 0) earningsList.push({ id: 'conveyance', name: 'Conveyance Allowance', rate: e.conveyance, monthly: e.conveyance, arrear: '-', total: e.conveyance });
     if (e.medicalAllowance > 0) earningsList.push({ id: 'medical', name: 'Medical Allowance', rate: e.medicalAllowance, monthly: e.medicalAllowance, arrear: '-', total: e.medicalAllowance });
     if (e.allowances > 0) earningsList.push({ id: 'allowances', name: 'Special / Flexi Allowance', rate: e.allowances, monthly: e.allowances, arrear: '-', total: e.allowances });
@@ -245,6 +284,15 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     if (e.bonus > 0) earningsList.push({ id: 'bonus', name: 'Performance Bonus', rate: e.bonus, monthly: e.bonus, arrear: '-', total: e.bonus });
     if (e.incentives > 0) earningsList.push({ id: 'incentives', name: 'Incentives / Commission', rate: e.incentives, monthly: e.incentives, arrear: '-', total: e.incentives });
     if (e.reimbursements > 0) earningsList.push({ id: 'reimbursements', name: 'Tax-Free Reimbursements', rate: e.reimbursements, monthly: e.reimbursements, arrear: '-', total: e.reimbursements });
+    if (e.earningsMap && typeof e.earningsMap === 'object') {
+      const standardEarnKeys = new Set(['basic', 'hra', 'special', 'specialAllowance', 'flexi', 'flexiAmount', 'broadband', 'petrol', 'lta', 'conveyance', 'medical', 'medicalAllowance', 'overtime']);
+      Object.entries(e.earningsMap).forEach(([key, val]) => {
+        const amt = Number(val) || 0;
+        if (amt > 0 && !standardEarnKeys.has(key) && !earningsList.some(item => item.id === key)) {
+          earningsList.push({ id: key, name: formatCompLabel(key), rate: amt, monthly: amt, arrear: '-', total: amt });
+        }
+      });
+    }
     if (Array.isArray(e.customAllowances)) {
       e.customAllowances.forEach((ca, idx) => {
         if (ca.amount > 0) earningsList.push({ id: `custom-allowance-${idx}`, name: ca.name || 'Custom Allowance', rate: ca.amount, monthly: ca.amount, arrear: '-', total: ca.amount });
@@ -269,8 +317,8 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     if (bd.broadband > 0) earningsList.push({ id: 'broadband', name: 'Broadband', rate: bd.broadband, monthly: bd.broadband, arrear: '-', total: bd.broadband });
   } else {
     // Fallback to official company components from settings
-    const officialComponents = (companyConfig?.salaryComponents && companyConfig.salaryComponents.length > 0)
-      ? companyConfig.salaryComponents
+    const officialComponents = (effectiveSalaryComponents.length > 0)
+      ? effectiveSalaryComponents
       : [
           { id: 'basic', name: 'Basic Salary', type: 'earning' },
           { id: 'hra', name: 'House Rent Allowance (HRA)', type: 'earning' },
@@ -310,48 +358,104 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
       });
   }
 
-  // Employer PF / Retirals & Insurance (matching exact 1-page Flance PDF spec)
-  const ec = slip.employerContributions || {};
+  // Employer PF / Retirals & Dynamic Flexi Benefits (matching exact 1-page Flance PDF spec)
   const employerPFVal = isPfEnabled ? Number(ec.pfEmployer || rawBreakup.employerPF || rawBreakup.pfEmployer || 0) : 0;
   const employerLwfVal = Number(ec.lwfEmployer || rawBreakup.lwfEmployer || 0);
   const employerGratuityVal = Number(ec.gratuity || rawBreakup.gratuity || 0);
   const employerInsuranceVal = Number(ec.insuranceEmployer || ec.insurance || rawBreakup.insuranceAmount || 0);
   const employerNpsVal = Number(ec.nps || rawBreakup.employerNPS || 0);
 
-  // Add Insurance (if not already in earningsList) so CTC and Net Take-Home balance exactly
-  if (employerInsuranceVal > 0 && !earningsList.some(e => e.id === 'insurance' || e.id === 'insuranceEmployer')) {
-    earningsList.push({
-      id: 'insurance',
-      name: 'Insurance',
-      rate: employerInsuranceVal,
-      monthly: employerInsuranceVal,
-      arrear: '-',
-      total: employerInsuranceVal
-    });
+  // Resolve all Flexi Benefits dynamically (e.g. LTA, Medical insurance, or any deductFromFlexi component)
+  let flexiBenefitsList = [];
+  if (Array.isArray(slip.flexiBenefitsLineItems) && slip.flexiBenefitsLineItems.length > 0) {
+    flexiBenefitsList = slip.flexiBenefitsLineItems.map(fb => ({
+      id: fb.id || fb.name,
+      name: fb.name,
+      amount: Number(fb.amount) || 0
+    })).filter(fb => fb.amount > 0);
+  } else {
+    const scaleFactor = (comps?.scale && comps.scale < 0.95) ? comps.scale : 1;
+    effectiveSalaryComponents
+      .filter(c => c.type === 'deduction' && (c.deductFromFlexi || c.includeInCTC))
+      .forEach(c => {
+        if (isLtaCompDef(c) && rawBreakup.ltaEnabled === false) return;
+        let amt = Number(slip.deductions?.deductionsMap?.[c.id] ?? slip.deductions?.[c.id]) || 0;
+        if (amt <= 0 && isLtaCompDef(c)) {
+          amt = Number(slip.deductions?.deductionsMap?.lta ?? slip.deductions?.lta ?? slip.earnings?.lta ?? slip.lta) || 0;
+        }
+        if (amt <= 0 && isInsCompDef(c)) {
+          amt = employerInsuranceVal;
+        }
+        if (amt <= 0 && rawBreakup[c.id] !== undefined) {
+          amt = Math.round((Number(rawBreakup[c.id]) || 0) * scaleFactor * 100) / 100;
+        }
+        if (amt <= 0 && isLtaCompDef(c) && rawBreakup.lta !== undefined) {
+          amt = Math.round((Number(rawBreakup.lta) || 0) * scaleFactor * 100) / 100;
+        }
+        if (amt > 0 && !flexiBenefitsList.some(f => f.id === c.id)) {
+          flexiBenefitsList.push({ id: c.id, name: c.name || formatCompLabel(c.id), amount: amt });
+        }
+      });
+
+    if (employerInsuranceVal > 0 && !flexiBenefitsList.some(f => isInsCompDef(f))) {
+      flexiBenefitsList.push({ id: 'insurance', name: 'Insurance', amount: employerInsuranceVal });
+    }
   }
+
+  // Pair each Flexi Benefit onto Earnings (benefit allocation) & Deductions (From Flexi) so CTC & Net Take-Home balance
+  flexiBenefitsList.forEach(fb => {
+    if (!earningsList.some(e => e.id === fb.id || (isInsCompDef(fb) && (e.id === 'insurance' || e.id === 'insuranceEmployer')))) {
+      earningsList.push({
+        id: fb.id,
+        name: `${fb.name} (Flexi Benefit)`,
+        rate: fb.amount,
+        monthly: fb.amount,
+        arrear: '-',
+        total: fb.amount,
+        isFlexiBenefit: true
+      });
+    }
+  });
 
   // 5. Deductions List
   let deductionsList = [];
 
   if (Array.isArray(slip.deductionsLineItems) && slip.deductionsLineItems.length > 0) {
     deductionsList = slip.deductionsLineItems.map(item => ({
+      id: item.id,
       name: item.name + (item.details && !item.details.includes('Statutory') && !item.details.includes('Employees') ? ` (${item.details})` : ''),
       amount: Number(item.amount) || 0,
       isHeader: !!item.isHeader
     }));
   } else if (slip.deductions && typeof slip.deductions === 'object' && !comps) {
     const d = slip.deductions;
-    if (d.pfEmployee > 0 || d.pf > 0) deductionsList.push({ name: 'PF -Employees', amount: d.pfEmployee || d.pf });
-    if (d.esiEmployee > 0 || d.esi > 0) deductionsList.push({ name: 'ESIC Deduction', amount: d.esiEmployee || d.esi });
-    if (d.professionalTax > 0 || d.pt > 0) deductionsList.push({ name: 'Prof Tax Deduction', amount: d.professionalTax || d.pt });
-    if (d.tds > 0) deductionsList.push({ name: 'Income Tax', amount: d.tds });
-    if (d.advanceDeduction > 0) deductionsList.push({ name: 'Advance Deduction', amount: d.advanceDeduction });
-    if (d.loanDeduction > 0) deductionsList.push({ name: 'Loan Recovery', amount: d.loanDeduction });
-    if (d.insuranceEmployee > 0 || d.insurance > 0) deductionsList.push({ name: 'Insurance Deduction', amount: d.insuranceEmployee || d.insurance });
-    if (d.lwfEmployee > 0 || d.lwf > 0) deductionsList.push({ name: 'LWF Deduction', amount: d.lwfEmployee || d.lwf });
+    if (d.pfEmployee > 0 || d.pf > 0) deductionsList.push({ id: 'pfEmployee', name: 'PF -Employees', amount: d.pfEmployee || d.pf });
+    if (d.esiEmployee > 0 || d.esi > 0) deductionsList.push({ id: 'esiEmployee', name: 'ESIC Deduction', amount: d.esiEmployee || d.esi });
+    if (d.professionalTax > 0 || d.pt > 0) deductionsList.push({ id: 'pt', name: 'Prof Tax Deduction', amount: d.professionalTax || d.pt });
+    if (d.tds > 0) deductionsList.push({ id: 'tds', name: 'Income Tax', amount: d.tds });
+    if (d.advanceDeduction > 0) deductionsList.push({ id: 'advance', name: 'Advance Deduction', amount: d.advanceDeduction });
+    if (d.loanDeduction > 0) deductionsList.push({ id: 'loan', name: 'Loan Recovery', amount: d.loanDeduction });
+    if (d.insuranceEmployee > 0 || d.insurance > 0) deductionsList.push({ id: 'insuranceEmployee', name: 'Insurance Deduction', amount: d.insuranceEmployee || d.insurance });
+    if (d.lwfEmployee > 0 || d.lwf > 0) deductionsList.push({ id: 'lwf', name: 'LWF Deduction', amount: d.lwfEmployee || d.lwf });
+    if (d.deductionsMap && typeof d.deductionsMap === 'object') {
+      const standardDedKeys = new Set(['pf', 'pfEmployee', 'esi', 'esiEmployee', 'pt', 'professionalTax', 'tds', 'lwf', 'lwfEmployee', 'loan', 'loanDeduction', 'advance', 'advanceDeduction']);
+      Object.entries(d.deductionsMap).forEach(([key, val]) => {
+        const amt = Number(val) || 0;
+        const compDef = effectiveSalaryComponents.find(c => c.id === key);
+        const isFlexi = Boolean(compDef && (compDef.deductFromFlexi || compDef.includeInCTC));
+        if (amt > 0 && !isFlexi && !standardDedKeys.has(key) && !deductionsList.some(item => item.id === key)) {
+          deductionsList.push({ id: key, name: formatCompLabel(key), amount: amt });
+        }
+      });
+    }
     if (Array.isArray(d.customDeductions)) {
       d.customDeductions.forEach(cd => {
         if (cd.amount > 0) deductionsList.push({ name: cd.name, amount: cd.amount });
+      });
+    }
+    if (Array.isArray(d.otherDeductions)) {
+      d.otherDeductions.forEach(od => {
+        if (od.amount > 0) deductionsList.push({ name: od.name, amount: od.amount });
       });
     }
   } else if (slip.breakdown && Object.keys(slip.breakdown).length > 0) {
@@ -383,12 +487,26 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     deductionsList.push({ name: 'Advance Deduction', amount: advanceVal });
 
     const insuranceDedVal = Number(rawBreakup.insuranceDeduction || 0);
-    deductionsList.push({ name: 'Insurance Deduction', amount: insuranceDedVal });
+    if (insuranceDedVal > 0) deductionsList.push({ name: 'Insurance Deduction', amount: insuranceDedVal });
   }
 
-  if (employerInsuranceVal > 0 && !deductionsList.some(d => d.name.toLowerCase().includes('insurance'))) {
-    deductionsList.push({ name: 'Insurance Deduction', amount: employerInsuranceVal });
-  }
+  flexiBenefitsList.forEach(fb => {
+    const fbLabel = String(fb.name || '').toLowerCase();
+    const alreadyExists = deductionsList.some(d =>
+      (d.id && d.id === fb.id) ||
+      (isInsCompDef(fb) && String(d.name || '').toLowerCase().includes('insurance')) ||
+      String(d.name || '').toLowerCase() === fbLabel ||
+      String(d.name || '').toLowerCase() === `${fbLabel} (from flexi)`
+    );
+    if (!alreadyExists) {
+      deductionsList.push({
+        id: `flexi-ded-${fb.id}`,
+        name: `${fb.name} (From Flexi)`,
+        amount: fb.amount,
+        isFlexiBenefit: true
+      });
+    }
+  });
 
   // Retirals rows (paired under RETIRALS / Retirals Benefit so CTC and Net Take-Home match exact PDF layout)
   const retiralEarnings = [];
@@ -410,15 +528,22 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     retiralDeductions.push({ name: 'Employer NPS', amount: employerNpsVal });
   }
 
+  const totalFlexiBenefits = flexiBenefitsList.reduce((acc, fb) => acc + (Number(fb.amount) || 0), 0);
   const totalRetirals = retiralEarnings.reduce((acc, r) => acc + (Number(r.monthly) || 0), 0);
-  const employeeEarningsMonthly = Number(slip.grossSalary || slip.grossPay || slip.earnings?.totalEarnings) || earningsList.filter(e => !e.isHeader && e.id !== 'insurance').reduce((acc, curr) => acc + (Number(curr.monthly) || 0), 0);
-  const employeeDeductionsTotal = Number(slip.totalDeductions || slip.deductions?.totalDeductions) || deductionsList.filter(d => !d.isHeader && d.name !== 'Insurance Deduction').reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+  const employeeEarningsMonthly = Number(slip.grossSalary || slip.grossPay || slip.earnings?.totalEarnings) || earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.monthly) || 0), 0);
+  const employeeDeductionsTotal = (slip.totalDeductions !== undefined && slip.totalDeductions !== null)
+    ? Number(slip.totalDeductions)
+    : ((slip.deductions?.totalDeductions !== undefined && slip.deductions?.totalDeductions !== null)
+        ? Number(slip.deductions.totalDeductions)
+        : deductionsList.filter(d => !d.isHeader && !d.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0));
 
-  const ctcEarningsTotal = Number(slip.monthlyCTC || slip.compensation?.ctcMonthly) || (employeeEarningsMonthly + totalRetirals + employerInsuranceVal);
-  const totalDeductionsWithRetirals = employeeDeductionsTotal + totalRetirals + employerInsuranceVal;
+  const ctcEarningsTotal = Number(slip.monthlyCTC || slip.compensation?.ctcMonthly) || (employeeEarningsMonthly + totalRetirals + totalFlexiBenefits);
+  const totalDeductionsWithRetirals = employeeDeductionsTotal + totalRetirals + totalFlexiBenefits;
   const totalEarningsMonthly = employeeEarningsMonthly;
   const totalDeductions = totalDeductionsWithRetirals;
-  const netTakeHome = Number(slip.netSalary) || Math.max(0, ctcEarningsTotal - totalDeductionsWithRetirals);
+  const netTakeHome = (slip.netSalary !== undefined && slip.netSalary !== null && Number(slip.netSalary) > 0)
+    ? Number(slip.netSalary)
+    : Math.max(0, ctcEarningsTotal - totalDeductionsWithRetirals);
 
   // 7. Dynamic Financial Year Calculation for Tax Worksheet
   const periodParts = payPeriod.split(' ');
@@ -479,7 +604,7 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
   // Dynamic earnings rows for worksheet (ensure Other, Bonus, Arrear rows exist like the exact PDF spec)
   const baseWorksheetEarnings = (tw.componentBreakdown && tw.componentBreakdown.length > 0)
     ? tw.componentBreakdown
-    : earningsList.filter(e => !e.isHeader).map(e => ({
+    : earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).map(e => ({
         name: e.name,
         gross: (Number(e.monthly) || Number(e.rate) || 0) * 12,
         exempt: 0,

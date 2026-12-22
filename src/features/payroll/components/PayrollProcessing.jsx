@@ -158,7 +158,7 @@ const BreakdownRow = ({ label, paid, master, badge }) => (
 );
 
 // Deduction helper row
-const DeductionRow = ({ label, amount, isContrib = false, isEditable = false, value, onChange }) => (
+const DeductionRow = ({ label, amount, isContrib = false, hideSign = false, isEditable = false, value, onChange }) => (
   <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 last:border-0">
     <span className={isContrib ? "text-slate-500 font-normal text-xs" : "text-slate-600 font-medium"}>
       {label}
@@ -174,8 +174,8 @@ const DeductionRow = ({ label, amount, isContrib = false, isEditable = false, va
         className="w-24 border border-slate-300 bg-white text-slate-900 rounded px-2 py-1 text-xs text-right font-semibold focus:outline-none focus:border-blue-500"
       />
     ) : (
-      <span className={`font-semibold ${isContrib ? "text-slate-700" : "text-rose-600"}`}>
-        {isContrib ? '' : '-'}{fmtMoney(amount)}
+      <span className={`font-semibold ${(isContrib || hideSign) ? "text-slate-700" : "text-rose-600"}`}>
+        {(isContrib || hideSign) ? '' : '-'}{fmtMoney(amount)}
       </span>
     )}
   </div>
@@ -373,6 +373,10 @@ const PayrollProcessing = () => {
 
   const activeEarningComponents = useMemo(() => {
     return activeSalaryComponents.filter(c => c.type === 'earning');
+  }, [activeSalaryComponents]);
+
+  const tableExtraComponents = useMemo(() => {
+    return activeSalaryComponents.filter(c => !['basic', 'hra', 'special', 'flexi'].includes(c.id));
   }, [activeSalaryComponents]);
 
   // Recalculate row snapshot on the fly for preview (100% settings-derived and employee configured)
@@ -629,6 +633,7 @@ const PayrollProcessing = () => {
       npsEmployer: npsEmployerAmt,
       annualBenefits: emp.annualBenefits || [],
       totalDeductions,
+      grossDeductionsSum,
       netSalary,
       isClamped,
       ratio,
@@ -1422,12 +1427,23 @@ const PayrollProcessing = () => {
                 <th className="px-2 py-2 text-center">Proration</th>
                 <th className="px-2 py-2 text-right">Basic</th>
                 <th className="px-2 py-2 text-right">HRA</th>
-                <th className="px-2 py-2 text-right">Allowances</th>
-                {activeEarningComponents
-                  .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
-                  .map(c => (
-                    <th key={`th-${c.id}`} className="px-2 py-2 text-right whitespace-nowrap">{c.name}</th>
-                  ))}
+                <th className="px-2 py-2 text-right whitespace-nowrap">
+                  {activeSalaryComponents.find(c => c.id === 'flexi' || c.id === 'special')?.name || 'Allowances'}
+                </th>
+                {tableExtraComponents.map(c => {
+                  const isDed = c.type === 'deduction';
+                  const isFlexiDed = isDed && Boolean(c.deductFromFlexi || c.includeInCTC);
+                  return (
+                    <th key={`th-${c.id}`} className="px-2 py-2 text-right whitespace-nowrap">
+                      <span>{c.name}</span>
+                      {isDed && (
+                        <span className={`ml-1 text-[8.5px] font-semibold px-1 py-0.2 rounded ${isFlexiDed ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+                          {isFlexiDed ? 'Flexi' : 'Ded.'}
+                        </span>
+                      )}
+                    </th>
+                  );
+                })}
                 <th className="px-2 py-2 text-right whitespace-nowrap">Custom / Reimb.</th>
                 <th className="px-2 py-2 text-right">PF</th>
                 <th className="px-2 py-2 text-right">ESI</th>
@@ -1450,14 +1466,14 @@ const PayrollProcessing = () => {
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={`skeleton-${i}`} className="animate-pulse">
-                    <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-3 py-3 text-center text-slate-400">
+                    <td colSpan={22 + tableExtraComponents.length} className="px-3 py-3 text-center text-slate-400">
                       Loading employee payroll inputs...
                     </td>
                   </tr>
                 ))
               ) : filteredSortedEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={22 + tableExtraComponents.length} className="px-4 py-8 text-center text-slate-400">
                     <Users className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
                     <div className="font-bold text-xs text-slate-600">No matching employees found for this period.</div>
                     <p className="text-[11px] text-slate-400 mt-0.5">Check filters or adjust month/year cycle.</p>
@@ -1613,14 +1629,26 @@ const PayrollProcessing = () => {
                         {fmtMoney(snap.allowances)}
                       </td>
 
-                      {/* Dynamic Earning Components (LTA, Medical, custom components, etc.) */}
-                      {activeEarningComponents
-                        .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
-                        .map(c => (
-                          <td key={`td-${c.id}`} className="px-2 py-1.5 text-right text-xs text-slate-700">
-                            {fmtMoney(snap.componentsBreakdown?.[c.id]?.paid || 0)}
+                      {/* Dynamic Salary Components (Broadband, Petrol, LTA, Conveyance, Medical, Meal, Insurance, Custom, etc.) */}
+                      {tableExtraComponents.map(c => {
+                        const compSnap = snap.componentsBreakdown?.[c.id];
+                        const val = compSnap?.paid || 0;
+                        const isDed = c.type === 'deduction';
+                        const isFlexiDed = isDed && Boolean(c.deductFromFlexi || c.includeInCTC);
+                        return (
+                          <td
+                            key={`td-${c.id}`}
+                            className={`px-2 py-1.5 text-right text-xs ${
+                              isDed
+                                ? (isFlexiDed ? 'text-indigo-700 font-medium' : 'text-rose-600 font-medium')
+                                : 'text-slate-700'
+                            }`}
+                            title={isFlexiDed ? `${c.name} (Flexi Benefit)` : c.name}
+                          >
+                            {isDed && !isFlexiDed && val > 0 ? `-${fmtMoney(val)}` : fmtMoney(val)}
                           </td>
-                        ))}
+                        );
+                      })}
 
                       {/* Custom Earnings & Reimbursements */}
                       <td className="px-2 py-1.5 text-right text-xs text-slate-700">
@@ -1702,7 +1730,7 @@ const PayrollProcessing = () => {
 
                       {/* 14. Other Deductions */}
                       <td className="px-2 py-1.5 text-right font-medium text-xs text-rose-600">
-                        -{fmtMoney(snap.totalDeductions - snap.pf - snap.esi - snap.pt - snap.lwf - snap.tds)}
+                        -{fmtMoney(Math.max(0, snap.totalDeductions - snap.pf - snap.esi - snap.pt - snap.lwf - snap.tds - (snap.grossDeductionsSum || 0)))}
                       </td>
 
                       {/* 15. TDS Input (Editable) */}
@@ -2660,19 +2688,19 @@ const PayrollProcessing = () => {
                         Employer Statutory & Benefits
                       </div>
                       <div className="divide-y divide-slate-100 text-xs">
-                        <DeductionRow label="PF Employer Cost" amount={snap.pfEmployer || 0} />
-                        <DeductionRow label="Gratuity Accrual" amount={snap.gratuityEmployer || 0} />
-                        <DeductionRow label="LWF Employer Cost" amount={snap.lwfEmployer || 0} />
+                        <DeductionRow label="PF Employer Cost" amount={snap.pfEmployer || 0} hideSign />
+                        <DeductionRow label="Gratuity Accrual" amount={snap.gratuityEmployer || 0} hideSign />
+                        <DeductionRow label="LWF Employer Cost" amount={snap.lwfEmployer || 0} hideSign />
                         {snap.insuranceEmployer > 0 && (
-                          <DeductionRow label="Insurance (Flexi Benefit)" amount={snap.insuranceEmployer} />
+                          <DeductionRow label="Insurance (Flexi Benefit)" amount={snap.insuranceEmployer} hideSign />
                         )}
                         {Object.values(snap.componentsBreakdown || {})
-                          .filter(item => item.type === 'deduction' && item.deductFromFlexi && item.paid > 0 && !isInsuranceComponent(item))
+                          .filter(item => item.type === 'deduction' && item.deductFromFlexi && item.paid > 0 && !(snap.insuranceEmployer > 0 && isInsuranceComponent(item)))
                           .map(item => (
-                            <DeductionRow key={`flexi-ben-${item.id}`} label={`${item.name} (Flexi Benefit)`} amount={item.paid} />
+                            <DeductionRow key={`flexi-ben-${item.id}`} label={`${item.name} (Flexi Benefit)`} amount={item.paid} hideSign />
                           ))}
                         {snap.npsEmployer > 0 && (
-                          <DeductionRow label="Employer NPS" amount={snap.npsEmployer} />
+                          <DeductionRow label="Employer NPS" amount={snap.npsEmployer} hideSign />
                         )}
                       </div>
                     </div>
