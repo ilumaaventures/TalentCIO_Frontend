@@ -15,6 +15,7 @@ import { buildMasterSalaryStructure, PT_STATE_LIST, createDefaultSalaryData } fr
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import EmploymentTypeSelect from '@/features/users-roles/components/EmploymentTypeSelect';
 import WorkforceSelectionFields from '@/features/users-roles/components/WorkforceSelectionFields';
+import SearchableUserSelect from '@/components/common/SearchableUserSelect';
 import ImpersonateConfirmModal from '@/features/users-roles/components/ImpersonateConfirmModal';
 import { isImpersonationTargetEligible } from '@/features/users-roles/utils/impersonationEligibility';
 import DepartmentFormModal from '@/features/organization/components/DepartmentFormModal';
@@ -1092,11 +1093,10 @@ const EmployeeProfile = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Primary Reporting Manager</label>
-                                        <select
-                                            name="primaryManagerId"
+                                        <SearchableUserSelect
+                                            users={allUsers.filter((u) => u._id !== profile._id)}
                                             value={formData.primaryManagerId || formData.reportingManagers?.[0] || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
+                                            onChange={(val) => {
                                                 setFormData((prev) => ({
                                                     ...prev,
                                                     primaryManagerId: val,
@@ -1104,17 +1104,12 @@ const EmployeeProfile = () => {
                                                     reportingManagers: val ? [val] : []
                                                 }));
                                             }}
-                                            className="zoho-input"
-                                        >
-                                            <option value="">-- No Manager (Root / Executive) --</option>
-                                            {allUsers
-                                                .filter((u) => u._id !== profile._id)
-                                                .map((u) => (
-                                                    <option key={u._id} value={u._id}>
-                                                        {u.firstName} {u.lastName} ({u.email})
-                                                    </option>
-                                                ))}
-                                        </select>
+                                            placeholder="-- No Manager (Root / Executive) --"
+                                            clearLabel="-- No Manager (Root / Executive) --"
+                                            searchPlaceholder="Search manager by name, email or code..."
+                                            inactiveWarningText="Selected manager is currently inactive."
+                                            emptyMessage="No users found"
+                                        />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Employee Code</label>

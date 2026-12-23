@@ -6,6 +6,7 @@ import api from '@/lib/apiClient';
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import EmploymentTypeSelect from './EmploymentTypeSelect';
 import WorkforceSelectionFields from './WorkforceSelectionFields';
+import SearchableUserSelect from '@/components/common/SearchableUserSelect';
 import DepartmentFormModal from '@/features/organization/components/DepartmentFormModal';
 import DesignationFormModal from '@/features/organization/components/DesignationFormModal';
 
@@ -220,11 +221,10 @@ const UserFormModal = ({
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Primary Reporting Manager</label>
-                            <select
-                                name="primaryManagerId"
+                            <SearchableUserSelect
+                                users={users.filter((u) => !editingUser || u._id !== editingUser._id)}
                                 value={formData.primaryManagerId || formData.reportingManagers?.[0] || ''}
-                                onChange={(e) => {
-                                    const val = e.target.value;
+                                onChange={(val) => {
                                     setFormData((prev) => ({
                                         ...prev,
                                         primaryManagerId: val,
@@ -232,17 +232,12 @@ const UserFormModal = ({
                                         reportingManagers: val ? [val] : []
                                     }));
                                 }}
-                                className="zoho-input"
-                            >
-                                <option value="">-- No Manager (Root / Executive) --</option>
-                                {users
-                                    .filter((u) => !editingUser || u._id !== editingUser._id)
-                                    .map((u) => (
-                                        <option key={u._id} value={u._id}>
-                                            {u.firstName} {u.lastName} ({u.email})
-                                        </option>
-                                    ))}
-                            </select>
+                                placeholder="-- No Manager (Root / Executive) --"
+                                clearLabel="-- No Manager (Root / Executive) --"
+                                searchPlaceholder="Search manager by name, email or code..."
+                                inactiveWarningText="Selected manager is currently inactive."
+                                emptyMessage="No users found"
+                            />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Employee Code</label>

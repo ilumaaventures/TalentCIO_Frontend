@@ -4,8 +4,7 @@ const NON_WORKFORCE_OPTIONS = ['Internal', 'Vendor'];
 
 /**
  * Shared Total Workforce toggle paired with the conditional Internal / Vendor selector.
- * When Total Workforce is Yes, Internal and Vendor remain visible but disabled.
- * When Total Workforce is No, Internal and Vendor become active and selectable.
+ * Internal and Vendor fields are hidden by default and only shown when Total Workforce is No.
  */
 const WorkforceSelectionFields = ({
     isTotalWorkforce,
@@ -34,10 +33,6 @@ const WorkforceSelectionFields = ({
     const labelClass = compact
         ? 'block text-[11px] font-bold text-slate-600 uppercase mb-1'
         : 'block text-xs font-bold text-slate-500 uppercase mb-1';
-
-    const inactiveLabelClass = compact
-        ? 'block text-[11px] font-bold text-slate-400 uppercase mb-1'
-        : 'block text-xs font-bold text-slate-400 uppercase mb-1';
 
     const btnBase = compact ? 'px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all' : 'px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all';
 
@@ -76,42 +71,39 @@ const WorkforceSelectionFields = ({
                 </div>
             </div>
 
-            <div>
-                <label className={isExcluded ? labelClass : inactiveLabelClass}>
-                    Workforce Category {isExcluded && <span className="text-red-500">*</span>}
-                </label>
-                <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                    {NON_WORKFORCE_OPTIONS.map((option) => {
-                        const isSelected = isExcluded && nonWorkforceType === option;
-                        return (
-                            <button
-                                key={option}
-                                type="button"
-                                disabled={!isExcluded}
-                                onClick={() => handleCategorySelect(option)}
-                                className={`${btnBase} ${
-                                    !isExcluded
-                                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
-                                        : isSelected
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm cursor-pointer'
-                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer'
-                                }`}
-                            >
-                                {option}
-                            </button>
-                        );
-                    })}
-                    <span className="text-[11px] text-slate-400 leading-tight">
-                        {!isExcluded
-                            ? "Active when Total Workforce is 'No'"
-                            : nonWorkforceType === 'Internal'
+            {isExcluded && (
+                <div>
+                    <label className={labelClass}>
+                        Workforce Category <span className="text-red-500">*</span>
+                    </label>
+                    <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+                        {NON_WORKFORCE_OPTIONS.map((option) => {
+                            const isSelected = nonWorkforceType === option;
+                            return (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    onClick={() => handleCategorySelect(option)}
+                                    className={`${btnBase} cursor-pointer ${
+                                        isSelected
+                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    {option}
+                                </button>
+                            );
+                        })}
+                        <span className="text-[11px] text-slate-400 leading-tight">
+                            {nonWorkforceType === 'Internal'
                                 ? 'Internal user'
                                 : nonWorkforceType === 'Vendor'
                                     ? 'Vendor user'
                                     : 'Select Internal or Vendor'}
-                    </span>
+                        </span>
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 };
