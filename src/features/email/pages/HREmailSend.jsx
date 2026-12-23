@@ -62,6 +62,33 @@ const formatBodyPreview = (content = '', data = {}) => {
     if (hasHtmlMarkup(resolved)) return resolved;
     return `<div style="white-space:pre-wrap;line-height:1.6;">${escapeHtml(resolved)}</div>`;
 };
+const isRevisedLetterDoc = (doc = {}) => {
+    const title = String(doc?.title || '').toLowerCase();
+    const fileName = String(doc?.fileName || '').toLowerCase();
+    return title.includes('revised offer letter')
+        || title.includes('revision offer letter')
+        || fileName.includes('revised_offer_letter');
+};
+
+const findLatestMatchingDossierDoc = (docs = [], category = '') => {
+    const catLower = String(category || '').toLowerCase().trim();
+    if (!catLower) return null;
+    let matches = [];
+    if (catLower === 'revised offer letter') {
+        const customLetters = docs.filter((d) => String(d.category || '').toLowerCase() === 'other' && isRevisedLetterDoc(d));
+        matches = customLetters.length > 0 ? customLetters : docs.filter((d) => isRevisedLetterDoc(d));
+    } else if (catLower === 'custom files') {
+        matches = docs.filter((d) => String(d.category || '').toLowerCase() === 'other');
+    } else {
+        matches = docs.filter((d) =>
+            String(d.category || '').toLowerCase() === catLower ||
+            String(d.title || '').toLowerCase().includes(catLower)
+        );
+    }
+    if (matches.length === 0) return null;
+    return [...matches].sort((a, b) => new Date(b.uploadDate || 0).getTime() - new Date(a.uploadDate || 0).getTime())[0];
+};
+
 const formatFileSize = (size = 0) => `${(Number(size || 0) / (1024 * 1024)).toFixed(2)} MB`;
 
 const HREmailSend = ({ defaultTab = 'send' }) => {
@@ -178,20 +205,39 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
         return () => window.removeEventListener('click', closeMenu);
     }, []);
     const fetchRecipientDocuments = async () => {
-        if (selectedEmployees.length === 0) return;
+        if (selectedEmployees.length === 0) return null;
         setLoadingRecipientDocs(true);
         try {
             const userIds = selectedEmployees.map((e) => e._id).join(',');
             const res = await api.get('/hr-email/recipient-documents', { params: { userIds } });
-            setAvailableRecipientDocs(res.data || { documentsByUser: {}, availableCategories: [] });
+            const data = res.data || { documentsByUser: {}, availableCategories: [] };
+            setAvailableRecipientDocs(data);
             if (!selectedUserForModal && selectedEmployees.length > 0) {
                 setSelectedUserForModal(String(selectedEmployees[0]._id));
             }
+            return data;
         } catch (err) {
             console.error('Failed to fetch recipient documents:', err);
             toast.error('Failed to load documents from employee dossiers');
+            return null;
         } finally {
             setLoadingRecipientDocs(false);
+        }
+    };
+
+    const handleAutoAttachRevisedLetters = async () => {
+        if (selectedEmployees.length === 0) return;
+        const data = await fetchRecipientDocuments();
+        if (!data) return;
+        setRecipientDossierDocs({});
+        setCommonDossierCategory('Revised Offer Letter');
+        const matchedCount = selectedEmployees.filter((emp) =>
+            Boolean(findLatestMatchingDossierDoc(data.documentsByUser?.[emp._id] || [], 'Revised Offer Letter'))
+        ).length;
+        if (matchedCount === 0) {
+            toast.error('No Revised Offer Letter files found in Custom Files for selected employees.');
+        } else {
+            toast.success(`Auto-matched Revised Offer Letter for ${matchedCount} of ${selectedEmployees.length} employee(s) from Custom Files.`);
         }
     };
 
@@ -999,9 +1045,19 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                 Select from Document Tab (Dossier)
                                 {(commonDossierCategory || totalPerUserDossierDocsCount > 0) && (
                                     <span className="ml-1 rounded-full bg-blue-600 px-1.5 py-0.2 text-[9.5px] font-bold text-white">
-                                        {commonDossierCategory ? `All (${commonDossierCategory})` : `${totalPerUserDossierDocsCount} docs`}
+                                        {commonDossierCategory ? `All (${commonDossierCategory === 'Other' ? 'Custom Files' : commonDossierCategory})` : `${totalPerUserDossierDocsCount} docs`}
                                     </span>
                                 )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleAutoAttachRevisedLetters}
+                                disabled={loadingRecipientDocs || selectedEmployees.length === 0}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 cursor-pointer shadow-xs disabled:opacity-50"
+                                title="Automatically fetch each employee's latest Revised Offer Letter from their Custom Files section"
+                            >
+                                <FileCheck size={13} className="text-emerald-600" />
+                                Auto-Attach Revised Letters
                             </button>
                         </div>
 
@@ -1253,10 +1309,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                     const userDocs = recipientDossierDocs[emp._id] || [];
                                     let resolvedDocList = userDocs.map((d) => ({ name: d.fileName || d.title, category: d.category }));
                                     if (resolvedDocList.length === 0 && commonDossierCategory) {
-                                        const matched = (availableRecipientDocs.documentsByUser[emp._id] || []).find(
-                                            (d) => String(d.category || '').toLowerCase() === commonDossierCategory.toLowerCase() ||
-                                                   String(d.title || '').toLowerCase().includes(commonDossierCategory.toLowerCase())
-                                        );
+                                        const matched = findLatestMatchingDossierDoc(availableRecipientDocs.documentsByUser[emp._id] || [], commonDossierCategory);
                                         if (matched) resolvedDocList = [{ name: matched.fileName || matched.title, category: matched.category }];
                                     }
                                     return (
@@ -1365,8 +1418,8 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                             </button>
                         </div>
 
-                        {/* Mode Selector Tabs (if > 1 employee selected) */}
-                        {selectedEmployees.length > 1 && (
+                        {/* Mode Selector Tabs */}
+                        {selectedEmployees.length >= 1 && (
                             <div className="flex border-b border-slate-200 bg-white px-5 pt-2">
                                 <button
                                     type="button"
@@ -1381,7 +1434,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                     Attach for All Recipients ({selectedEmployees.length})
                                     {commonDossierCategory && (
                                         <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">
-                                            {commonDossierCategory}
+                                            {commonDossierCategory === 'Other' ? 'Custom Files' : commonDossierCategory}
                                         </span>
                                     )}
                                 </button>
@@ -1415,7 +1468,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                             ) : (
                                 <>
                                     {/* TAB 1: ALL RECIPIENTS (BY CATEGORY) */}
-                                    {activeModalTab === 'all' && selectedEmployees.length > 1 && (
+                                    {activeModalTab === 'all' && selectedEmployees.length >= 1 && (
                                         <div className="space-y-4">
                                             <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
                                                 <h4 className="text-xs font-bold text-blue-900">
@@ -1438,12 +1491,10 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                                     ) : (
                                                         availableRecipientDocs.availableCategories.map((category) => {
                                                             const matchCount = selectedEmployees.filter((emp) =>
-                                                                (availableRecipientDocs.documentsByUser[emp._id] || []).some(
-                                                                    (d) => String(d.category || '').toLowerCase() === category.toLowerCase() ||
-                                                                           String(d.title || '').toLowerCase().includes(category.toLowerCase())
-                                                                )
+                                                                Boolean(findLatestMatchingDossierDoc(availableRecipientDocs.documentsByUser[emp._id] || [], category))
                                                             ).length;
                                                             const isSelected = commonDossierCategory === category;
+                                                            const displayLabel = category === 'Other' ? 'Custom Files (All)' : category;
 
                                                             return (
                                                                 <div
@@ -1464,7 +1515,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                                                     <div className="flex items-start justify-between">
                                                                         <div className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
                                                                             <FolderArchive size={14} className={isSelected ? 'text-blue-600' : 'text-slate-400'} />
-                                                                            {category}
+                                                                            {displayLabel}
                                                                         </div>
                                                                         {isSelected ? (
                                                                             <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-white">
@@ -1491,10 +1542,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                                     </div>
                                                     <div className="max-h-48 overflow-y-auto space-y-1.5 divide-y divide-slate-100 pr-1">
                                                         {selectedEmployees.map((emp) => {
-                                                            const matchedDoc = (availableRecipientDocs.documentsByUser[emp._id] || []).find(
-                                                                (d) => String(d.category || '').toLowerCase() === commonDossierCategory.toLowerCase() ||
-                                                                       String(d.title || '').toLowerCase().includes(commonDossierCategory.toLowerCase())
-                                                            );
+                                                            const matchedDoc = findLatestMatchingDossierDoc(availableRecipientDocs.documentsByUser[emp._id] || [], commonDossierCategory);
 
                                                             return (
                                                                 <div key={emp._id} className="pt-1.5 flex items-center justify-between text-xs">
@@ -1521,7 +1569,7 @@ const HREmailSend = ({ defaultTab = 'send' }) => {
                                     )}
 
                                     {/* TAB 2: INDIVIDUAL PER RECIPIENT */}
-                                    {(activeModalTab === 'individual' || selectedEmployees.length === 1) && (
+                                    {activeModalTab === 'individual' && (
                                         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 min-h-[300px]">
                                             {/* Recipient Selector Sidebar (if > 1 employee) */}
                                             {selectedEmployees.length > 1 && (

@@ -4113,7 +4113,7 @@ const ReviseSalaryDetailsTab = () => {
                                                                 />
                                                                 <div className="min-w-0">
                                                                     <span className="font-bold text-slate-800 block">Archive in Employee Dossier</span>
-                                                                    <span className="text-[10px] text-slate-500">Saves copy under "Offer Letter" in employee profile documents</span>
+                                                                    <span className="text-[10px] text-slate-500">Saves copy under "Custom Files" in employee profile documents (Verified)</span>
                                                                 </div>
                                                             </label>
                                                         </div>

@@ -43,6 +43,70 @@ const MONTH_NAMES = [
 
 const monthName = (m) => MONTH_NAMES[m - 1] || '';
 
+const isLtaComponent = (c) =>
+  c?.id === 'lta' ||
+  (c?.id && String(c.id).toLowerCase() === 'lta') ||
+  (c?.name && String(c.name).toLowerCase() === 'lta') ||
+  (c?.name && String(c.name).toLowerCase().includes('leave travel'));
+
+const isInsuranceComponent = (c) =>
+  c?.id === 'medical_insurance' ||
+  c?.id === 'insurance' ||
+  c?.id === 'insuranceAmount' ||
+  (c?.name && String(c.name).toLowerCase().includes('insurance'));
+
+const resolveFixedComponentValue = (emp = {}, row = {}, c = {}, forInput = false) => {
+  const isInsComp = isInsuranceComponent(c);
+  const isLta = isLtaComponent(c);
+
+  if (isInsComp && row.insuranceAmount !== undefined && (forInput || row.insuranceAmount !== '')) {
+    return row.insuranceAmount;
+  }
+  if (row[c.id] !== undefined && (forInput || row[c.id] !== '')) {
+    return row[c.id];
+  }
+  if (isLta && row.lta !== undefined && (forInput || row.lta !== '')) {
+    return row.lta;
+  }
+
+  if (c.type === 'deduction') {
+    const val = emp.masterDeductions?.[c.id]
+      ?? (isLta ? emp.masterDeductions?.lta : undefined)
+      ?? emp.deductions?.[c.id]
+      ?? (isLta ? (emp.deductions?.lta ?? emp.earnings?.lta ?? emp.salaryStructure?.lta) : undefined)
+      ?? (isInsComp ? (emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount) : undefined)
+      ?? emp.salaryStructure?.[c.id];
+    if (val !== undefined && val !== null && val !== '') return val;
+    return forInput ? (c.linkValue ?? '') : (Number(c.linkValue) || 0);
+  }
+
+  const val = emp.masterEarnings?.[c.id]
+    ?? (isLta ? emp.masterEarnings?.lta : undefined)
+    ?? emp.earnings?.[c.id]
+    ?? (isLta ? (emp.earnings?.lta ?? emp.salaryStructure?.lta) : undefined)
+    ?? emp.salaryStructure?.[c.id];
+  if (val !== undefined && val !== null && val !== '') return val;
+  return forInput ? (c.linkValue ?? '') : (Number(c.linkValue) || 0);
+};
+
+const buildComponentOverrides = (components = [], row = {}) => {
+  const overrides = {};
+  components.forEach(c => {
+    if (row[`${c.id}Enabled`] !== undefined) {
+      overrides[`${c.id}Enabled`] = row[`${c.id}Enabled`];
+    }
+    if (row[`${c.id}Percent`] !== undefined && row[`${c.id}Percent`] !== '') {
+      overrides[`${c.id}Percent`] = Number(row[`${c.id}Percent`]);
+    }
+    if (row[c.id] !== undefined && row[c.id] !== '') {
+      const numVal = Number(row[c.id]);
+      overrides[c.id] = numVal;
+      if (isLtaComponent(c)) overrides.lta = numVal;
+    }
+  });
+  return overrides;
+};
+
 // Compact Summary Card
 const SummaryCard = ({ label, value, subtext, highlight = false, alert = false, onClick, clickable = false }) => (
   <div
@@ -94,7 +158,7 @@ const BreakdownRow = ({ label, paid, master, badge }) => (
 );
 
 // Deduction helper row
-const DeductionRow = ({ label, amount, isContrib = false, isEditable = false, value, onChange }) => (
+const DeductionRow = ({ label, amount, isContrib = false, hideSign = false, isEditable = false, value, onChange }) => (
   <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 last:border-0">
     <span className={isContrib ? "text-slate-500 font-normal text-xs" : "text-slate-600 font-medium"}>
       {label}
@@ -110,8 +174,8 @@ const DeductionRow = ({ label, amount, isContrib = false, isEditable = false, va
         className="w-24 border border-slate-300 bg-white text-slate-900 rounded px-2 py-1 text-xs text-right font-semibold focus:outline-none focus:border-blue-500"
       />
     ) : (
-      <span className={`font-semibold ${isContrib ? "text-slate-700" : "text-rose-600"}`}>
-        {isContrib ? '' : '-'}{fmtMoney(amount)}
+      <span className={`font-semibold ${(isContrib || hideSign) ? "text-slate-700" : "text-rose-600"}`}>
+        {(isContrib || hideSign) ? '' : '-'}{fmtMoney(amount)}
       </span>
     )}
   </div>
@@ -311,6 +375,10 @@ const PayrollProcessing = () => {
     return activeSalaryComponents.filter(c => c.type === 'earning');
   }, [activeSalaryComponents]);
 
+  const tableExtraComponents = useMemo(() => {
+    return activeSalaryComponents.filter(c => !['basic', 'hra', 'special', 'flexi'].includes(c.id));
+  }, [activeSalaryComponents]);
+
   // Recalculate row snapshot on the fly for preview (100% settings-derived and employee configured)
   const getEmployeeSnapshot = (emp) => {
     const empId = emp.employeeId || emp._id || emp.userId;
@@ -327,17 +395,16 @@ const PayrollProcessing = () => {
     let grossDeductionsSum = 0;
 
     const isCompActive = (c) => {
-      if ((c.id === 'lta' || (c.name && c.name.toLowerCase() === 'lta')) && row.ltaEnabled === false) {
+      if (isLtaComponent(c) && row.ltaEnabled === false) {
         return false;
       }
       return row[`${c.id}Enabled`] !== false;
     };
 
-    const isInsuranceComp = (c) =>
-      c.id === 'medical_insurance' ||
-      c.id === 'insurance' ||
-      c.id === 'insuranceAmount' ||
-      (c.name && c.name.toLowerCase().includes('insurance'));
+    const getLtaCap = (basicVal) => {
+      const maxPct = Number(config?.ltaMaxPercent ?? 0);
+      return maxPct > 0 && basicVal > 0 ? Math.round(basicVal * maxPct) : 0;
+    };
 
     // Pass 1: Compute non-remainder earnings from settings and employee structure
     activeEarningComponents.forEach(c => {
@@ -377,13 +444,11 @@ const PayrollProcessing = () => {
                         : Math.round(basicMaster * pct))))
             : 0;
         } else if (c.linkedTo === 'fixed') {
-          masterVal = row[c.id] !== undefined && row[c.id] !== ''
-            ? Number(row[c.id])
-            : (emp.masterEarnings?.[c.id] !== undefined
-                ? Number(emp.masterEarnings[c.id])
-                : (emp.earnings?.[c.id] !== undefined
-                    ? Number(emp.earnings[c.id])
-                    : (Number(c.linkValue) || 0)));
+          masterVal = Number(resolveFixedComponentValue(emp, row, c, false)) || 0;
+          if (isLtaComponent(c)) {
+            const cap = getLtaCap(componentsBreakdown['basic']?.master || (ctc > 0 ? Math.round(ctc * 0.5) : 0));
+            if (cap > 0) masterVal = Math.min(masterVal, cap);
+          }
         }
         const paidVal = Math.round(masterVal * ratio);
         componentsBreakdown[c.id] = { id: c.id, name: c.name, type: 'earning', master: masterVal, paid: paidVal, linkedTo: c.linkedTo };
@@ -401,7 +466,7 @@ const PayrollProcessing = () => {
     activeSalaryComponents.forEach(c => {
       if (c.type === 'deduction') {
         const isFlexiDed = Boolean(c.deductFromFlexi || c.includeInCTC);
-        if (isFlexiDed && isInsuranceComp(c)) {
+        if (isFlexiDed && isInsuranceComponent(c)) {
           hasFlexiInsuranceDeduction = true;
         }
         let masterVal = 0;
@@ -416,17 +481,11 @@ const PayrollProcessing = () => {
           const pct = (overridePct !== undefined ? Number(overridePct) : (Number(c.linkValue) || 0)) / 100;
           masterVal = basicMaster > 0 ? Math.round(basicMaster * pct) : 0;
         } else {
-          if (isInsuranceComp(c) && row.insuranceAmount !== undefined && row.insuranceAmount !== '') {
-            masterVal = Number(row.insuranceAmount) || 0;
-          } else {
-            masterVal = row[c.id] !== undefined && row[c.id] !== ''
-              ? Number(row[c.id])
-              : (emp.deductions?.[c.id] !== undefined
-                  ? Number(emp.deductions[c.id])
-                  : (isInsuranceComp(c)
-                      ? Number(emp.employerContributions?.insuranceEmployer ?? emp.flags?.insuranceAmount ?? c.linkValue ?? 0)
-                      : (Number(c.linkValue) || 0)));
-          }
+          masterVal = Number(resolveFixedComponentValue(emp, row, c, false)) || 0;
+        }
+        if (isLtaComponent(c) && isCompActive(c)) {
+          const cap = getLtaCap(basicMaster);
+          if (cap > 0) masterVal = Math.min(masterVal, cap);
         }
         const paidVal = Math.round(masterVal * ratio);
         componentsBreakdown[c.id] = { id: c.id, name: c.name, type: 'deduction', deductFromFlexi: isFlexiDed, master: masterVal, paid: paidVal, linkedTo: c.linkedTo };
@@ -574,6 +633,7 @@ const PayrollProcessing = () => {
       npsEmployer: npsEmployerAmt,
       annualBenefits: emp.annualBenefits || [],
       totalDeductions,
+      grossDeductionsSum,
       netSalary,
       isClamped,
       ratio,
@@ -700,18 +760,7 @@ const PayrollProcessing = () => {
           const row = rows[empId] || {};
           const excludedIds = new Set(row.excludedClaimIds || []);
           const filteredClaims = (emp.claims || emp.reimbursements || []).filter(c => !excludedIds.has(c._id));
-          const componentOverrides = {};
-          activeSalaryComponents.forEach(c => {
-            if (row[`${c.id}Enabled`] !== undefined) {
-              componentOverrides[`${c.id}Enabled`] = row[`${c.id}Enabled`];
-            }
-            if (row[`${c.id}Percent`] !== undefined && row[`${c.id}Percent`] !== '') {
-              componentOverrides[`${c.id}Percent`] = Number(row[`${c.id}Percent`]);
-            }
-            if (row[c.id] !== undefined && row[c.id] !== '') {
-              componentOverrides[c.id] = Number(row[c.id]);
-            }
-          });
+          const componentOverrides = buildComponentOverrides(activeSalaryComponents, row);
           return {
             employeeId: empId,
             userId: empId,
@@ -907,12 +956,7 @@ const PayrollProcessing = () => {
           ...(row.employerNPS !== '' && row.employerNPS !== undefined ? { employerNPS: Number(row.employerNPS) || 0 } : {}),
           basicPercent: row.basicPercent,
           hraPercent: row.hraPercent,
-          componentOverrides: activeSalaryComponents.reduce((acc, c) => {
-            if (row[`${c.id}Enabled`] !== undefined) acc[`${c.id}Enabled`] = row[`${c.id}Enabled`];
-            if (row[`${c.id}Percent`] !== undefined && row[`${c.id}Percent`] !== '') acc[`${c.id}Percent`] = Number(row[`${c.id}Percent`]);
-            if (row[c.id] !== undefined && row[c.id] !== '') acc[c.id] = Number(row[c.id]);
-            return acc;
-          }, {})
+          componentOverrides: buildComponentOverrides(activeSalaryComponents, row)
         }
       });
 
@@ -1383,12 +1427,23 @@ const PayrollProcessing = () => {
                 <th className="px-2 py-2 text-center">Proration</th>
                 <th className="px-2 py-2 text-right">Basic</th>
                 <th className="px-2 py-2 text-right">HRA</th>
-                <th className="px-2 py-2 text-right">Allowances</th>
-                {activeEarningComponents
-                  .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
-                  .map(c => (
-                    <th key={`th-${c.id}`} className="px-2 py-2 text-right whitespace-nowrap">{c.name}</th>
-                  ))}
+                <th className="px-2 py-2 text-right whitespace-nowrap">
+                  {activeSalaryComponents.find(c => c.id === 'flexi' || c.id === 'special')?.name || 'Allowances'}
+                </th>
+                {tableExtraComponents.map(c => {
+                  const isDed = c.type === 'deduction';
+                  const isFlexiDed = isDed && Boolean(c.deductFromFlexi || c.includeInCTC);
+                  return (
+                    <th key={`th-${c.id}`} className="px-2 py-2 text-right whitespace-nowrap">
+                      <span>{c.name}</span>
+                      {isDed && (
+                        <span className={`ml-1 text-[8.5px] font-semibold px-1 py-0.2 rounded ${isFlexiDed ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+                          {isFlexiDed ? 'Flexi' : 'Ded.'}
+                        </span>
+                      )}
+                    </th>
+                  );
+                })}
                 <th className="px-2 py-2 text-right whitespace-nowrap">Custom / Reimb.</th>
                 <th className="px-2 py-2 text-right">PF</th>
                 <th className="px-2 py-2 text-right">ESI</th>
@@ -1411,14 +1466,14 @@ const PayrollProcessing = () => {
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={`skeleton-${i}`} className="animate-pulse">
-                    <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-3 py-3 text-center text-slate-400">
+                    <td colSpan={22 + tableExtraComponents.length} className="px-3 py-3 text-center text-slate-400">
                       Loading employee payroll inputs...
                     </td>
                   </tr>
                 ))
               ) : filteredSortedEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={22 + activeEarningComponents.filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id)).length} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={22 + tableExtraComponents.length} className="px-4 py-8 text-center text-slate-400">
                     <Users className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
                     <div className="font-bold text-xs text-slate-600">No matching employees found for this period.</div>
                     <p className="text-[11px] text-slate-400 mt-0.5">Check filters or adjust month/year cycle.</p>
@@ -1574,14 +1629,26 @@ const PayrollProcessing = () => {
                         {fmtMoney(snap.allowances)}
                       </td>
 
-                      {/* Dynamic Earning Components (LTA, Medical, custom components, etc.) */}
-                      {activeEarningComponents
-                        .filter(c => !['basic', 'hra', 'special', 'flexi', 'broadband', 'petrol', 'conveyance'].includes(c.id))
-                        .map(c => (
-                          <td key={`td-${c.id}`} className="px-2 py-1.5 text-right text-xs text-slate-700">
-                            {fmtMoney(snap.componentsBreakdown?.[c.id]?.paid || 0)}
+                      {/* Dynamic Salary Components (Broadband, Petrol, LTA, Conveyance, Medical, Meal, Insurance, Custom, etc.) */}
+                      {tableExtraComponents.map(c => {
+                        const compSnap = snap.componentsBreakdown?.[c.id];
+                        const val = compSnap?.paid || 0;
+                        const isDed = c.type === 'deduction';
+                        const isFlexiDed = isDed && Boolean(c.deductFromFlexi || c.includeInCTC);
+                        return (
+                          <td
+                            key={`td-${c.id}`}
+                            className={`px-2 py-1.5 text-right text-xs ${
+                              isDed
+                                ? (isFlexiDed ? 'text-indigo-700 font-medium' : 'text-rose-600 font-medium')
+                                : 'text-slate-700'
+                            }`}
+                            title={isFlexiDed ? `${c.name} (Flexi Benefit)` : c.name}
+                          >
+                            {isDed && !isFlexiDed && val > 0 ? `-${fmtMoney(val)}` : fmtMoney(val)}
                           </td>
-                        ))}
+                        );
+                      })}
 
                       {/* Custom Earnings & Reimbursements */}
                       <td className="px-2 py-1.5 text-right text-xs text-slate-700">
@@ -1663,7 +1730,7 @@ const PayrollProcessing = () => {
 
                       {/* 14. Other Deductions */}
                       <td className="px-2 py-1.5 text-right font-medium text-xs text-rose-600">
-                        -{fmtMoney(snap.totalDeductions - snap.pf - snap.esi - snap.pt - snap.lwf - snap.tds)}
+                        -{fmtMoney(Math.max(0, snap.totalDeductions - snap.pf - snap.esi - snap.pt - snap.lwf - snap.tds - (snap.grossDeductionsSum || 0)))}
                       </td>
 
                       {/* 15. TDS Input (Editable) */}
@@ -2154,7 +2221,8 @@ const PayrollProcessing = () => {
                         onChange={(e) => {
                           const checked = e.target.checked;
                           updateRow(empId, 'ltaEnabled', checked);
-                          updateRow(empId, 'ltaEnabled', checked);
+                          const ltaComp = activeSalaryComponents.find(isLtaComponent);
+                          if (ltaComp) updateRow(empId, `${ltaComp.id}Enabled`, checked);
                         }}
                         className="w-4 h-4 text-blue-600 rounded cursor-pointer"
                       />
@@ -2195,8 +2263,8 @@ const PayrollProcessing = () => {
                           const isRemainder = !isDeduction && c.linkedTo === 'remainder';
                           const isCtcPercent = c.linkedTo === 'ctc_percent';
                           const isBasicPercent = c.linkedTo === 'basic_percent';
-                          const isLtaComp = c.id === 'lta' || (c.name && c.name.toLowerCase() === 'lta');
-                          const isInsComp = c.id === 'medical_insurance' || c.id === 'insurance' || c.id === 'insuranceAmount' || (c.name && c.name.toLowerCase().includes('insurance'));
+                          const isLtaComp = isLtaComponent(c);
+                          const isInsComp = isInsuranceComponent(c);
                           const isCompEnabled = isLtaComp
                             ? (row.ltaEnabled !== false && row[`${c.id}Enabled`] !== false)
                             : row[`${c.id}Enabled`] !== false;
@@ -2275,13 +2343,7 @@ const PayrollProcessing = () => {
                             );
                           }
 
-                          const fixedDisplayVal = isInsComp && row.insuranceAmount !== undefined && row.insuranceAmount !== ''
-                            ? row.insuranceAmount
-                            : (row[c.id] !== undefined
-                                ? row[c.id]
-                                : (isDeduction
-                                    ? (breakdownEmployee.deductions?.[c.id] ?? (isInsComp ? (breakdownEmployee.employerContributions?.insuranceEmployer ?? breakdownEmployee.flags?.insuranceAmount ?? c.linkValue ?? '') : (c.linkValue || '')))
-                                    : (breakdownEmployee.earnings?.[c.id] ?? (c.linkValue || ''))));
+                          const fixedDisplayVal = resolveFixedComponentValue(breakdownEmployee, row, c, true);
 
                           return (
                             <div key={c.id} className={`p-2.5 rounded-lg border flex flex-col justify-between transition-opacity ${isCompEnabled ? (isDeduction ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-slate-50/50') : 'border-slate-200 bg-slate-100/70 opacity-60'}`}>
@@ -2310,6 +2372,7 @@ const PayrollProcessing = () => {
                                   onChange={(e) => {
                                     updateRow(empId, c.id, e.target.value);
                                     if (isInsComp) updateRow(empId, 'insuranceAmount', e.target.value);
+                                    if (isLtaComp) updateRow(empId, 'lta', e.target.value);
                                   }}
                                   className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 text-right disabled:bg-slate-100"
                                 />
@@ -2625,14 +2688,19 @@ const PayrollProcessing = () => {
                         Employer Statutory & Benefits
                       </div>
                       <div className="divide-y divide-slate-100 text-xs">
-                        <DeductionRow label="PF Employer Cost" amount={snap.pfEmployer || 0} />
-                        <DeductionRow label="Gratuity Accrual" amount={snap.gratuityEmployer || 0} />
-                        <DeductionRow label="LWF Employer Cost" amount={snap.lwfEmployer || 0} />
+                        <DeductionRow label="PF Employer Cost" amount={snap.pfEmployer || 0} hideSign />
+                        <DeductionRow label="Gratuity Accrual" amount={snap.gratuityEmployer || 0} hideSign />
+                        <DeductionRow label="LWF Employer Cost" amount={snap.lwfEmployer || 0} hideSign />
                         {snap.insuranceEmployer > 0 && (
-                          <DeductionRow label="Insurance (Flexi Benefit)" amount={snap.insuranceEmployer} />
+                          <DeductionRow label="Insurance (Flexi Benefit)" amount={snap.insuranceEmployer} hideSign />
                         )}
+                        {Object.values(snap.componentsBreakdown || {})
+                          .filter(item => item.type === 'deduction' && item.deductFromFlexi && item.paid > 0 && !(snap.insuranceEmployer > 0 && isInsuranceComponent(item)))
+                          .map(item => (
+                            <DeductionRow key={`flexi-ben-${item.id}`} label={`${item.name} (Flexi Benefit)`} amount={item.paid} hideSign />
+                          ))}
                         {snap.npsEmployer > 0 && (
-                          <DeductionRow label="Employer NPS" amount={snap.npsEmployer} />
+                          <DeductionRow label="Employer NPS" amount={snap.npsEmployer} hideSign />
                         )}
                       </div>
                     </div>
