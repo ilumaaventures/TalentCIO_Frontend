@@ -21,6 +21,8 @@ export const buildUserListFingerprint = (users = []) => users
         listedUser.createdAt || '',
         listedUser.isActive ? '1' : '0',
         listedUser.isDeleted ? '1' : '0',
+        listedUser.isTotalWorkforce !== false ? '1' : '0',
+        listedUser.nonWorkforceType || '',
         (listedUser.roles || []).map((role) => role?._id || role?.name || '').join(','),
         (listedUser.reportingManagers || []).map((manager) => manager?._id || manager || '').join(',')
     ].join(':')))

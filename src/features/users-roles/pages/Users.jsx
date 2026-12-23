@@ -88,6 +88,7 @@ const Users = () => {
     const [filterStatus, setFilterStatus] = useState('active');
     const [filterDepartment, setFilterDepartment] = useState('all');
     const [filterEmploymentType, setFilterEmploymentType] = useState('all');
+    const [filterWorkforceType, setFilterWorkforceType] = useState('workforce');
     const [filterJoiningDate, setFilterJoiningDate] = useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
@@ -112,6 +113,7 @@ const Users = () => {
         attendanceMode: 'clock_in_out',
         attendanceShiftCode: 'general',
         isTotalWorkforce: true,
+        nonWorkforceType: '',
     });
 
     const handleDownloadAttendanceZip = async () => {
@@ -558,6 +560,8 @@ const Users = () => {
                 attendanceShiftCode: u.attendanceShiftCode,
                 isActive: u.isActive,
                 isDeleted: u.isDeleted,
+                isTotalWorkforce: u.isTotalWorkforce !== false,
+                nonWorkforceType: u.isTotalWorkforce === false ? (u.nonWorkforceType || null) : null,
                 roles: u.roles?.map(r => ({ _id: r._id, name: r.name })),
                 reportingManagers: u.reportingManagers?.map(m => ({ _id: m._id, firstName: m.firstName, lastName: m.lastName, email: m.email }))
             }));
@@ -629,13 +633,18 @@ const Users = () => {
             const userType = (listedUser.employmentType || 'Full Time').trim();
             const matchesEmploymentType = filterEmploymentType === 'all'
                 || userType.toLowerCase() === filterEmploymentType.trim().toLowerCase();
+            const matchesWorkforceType = filterWorkforceType === 'all'
+                || (filterWorkforceType === 'workforce' && listedUser.isTotalWorkforce !== false)
+                || (filterWorkforceType === 'Internal' && listedUser.isTotalWorkforce === false && listedUser.nonWorkforceType === 'Internal')
+                || (filterWorkforceType === 'Vendor' && listedUser.isTotalWorkforce === false && listedUser.nonWorkforceType === 'Vendor');
 
             return matchesSearch
                 && matchesDate
                 && matchesJoiningDate
                 && matchesStatus
                 && matchesDepartment
-                && matchesEmploymentType;
+                && matchesEmploymentType
+                && matchesWorkforceType;
         });
 
         const sorted = [...filtered];
@@ -728,6 +737,7 @@ const Users = () => {
         filterStatus,
         filterDepartment,
         filterEmploymentType,
+        filterWorkforceType,
         sortField,
         sortDirection
     ]);
@@ -754,12 +764,14 @@ const Users = () => {
     const hasActiveFilters = filterStatus !== 'active'
         || filterDepartment !== 'all'
         || filterEmploymentType !== 'all'
+        || filterWorkforceType !== 'workforce'
         || Boolean(filterJoiningDate);
 
     const clearFilters = () => {
         setFilterStatus('active');
         setFilterDepartment('all');
         setFilterEmploymentType('all');
+        setFilterWorkforceType('workforce');
         setFilterJoiningDate('');
     };
 
@@ -769,7 +781,7 @@ const Users = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, filterDate, filterJoiningDate, filterStatus, filterDepartment, filterEmploymentType, sortOption]);
+    }, [searchTerm, filterDate, filterJoiningDate, filterStatus, filterDepartment, filterEmploymentType, filterWorkforceType, sortOption]);
 
     useEffect(() => {
         setCurrentPage((page) => Math.min(page, totalPages));
@@ -1079,6 +1091,7 @@ const Users = () => {
             attendanceMode: 'clock_in_out',
             attendanceShiftCode: 'general',
             isTotalWorkforce: true,
+            nonWorkforceType: '',
             directReports: [],
             reportingManagers: [],
             salary: salaryData
@@ -1089,8 +1102,13 @@ const Users = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (formData.isTotalWorkforce === false && !['Internal', 'Vendor'].includes(formData.nonWorkforceType)) {
+            toast.error('Please select Internal or Vendor when Total Workforce is No');
+            return;
+        }
         const submitPayload = {
             ...formData,
+            nonWorkforceType: formData.isTotalWorkforce === false ? formData.nonWorkforceType : null,
             employeeCode: formData.employeeCode?.trim() || undefined
         };
         try {
@@ -1249,6 +1267,8 @@ const Users = () => {
                     setFilterDepartment={setFilterDepartment}
                     filterEmploymentType={filterEmploymentType}
                     setFilterEmploymentType={setFilterEmploymentType}
+                    filterWorkforceType={filterWorkforceType}
+                    setFilterWorkforceType={setFilterWorkforceType}
                     filterJoiningDate={filterJoiningDate}
                     setFilterJoiningDate={setFilterJoiningDate}
                     departmentOptions={departmentOptions}
