@@ -70,6 +70,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   const [bulkLoading, setBulkLoading] = useState(false);
   const [massRejectOpen, setMassRejectOpen] = useState(false);
   const [rejectReasons, setRejectReasons] = useState({});
+  const [sharedRejectReason, setSharedRejectReason] = useState('');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
   const listScrollRef = useRef(null);
@@ -133,6 +134,9 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
 
   useEffect(() => {
     setShowRightPanel(true);
+    setMassRejectOpen(false);
+    setRejectReasons({});
+    setSharedRejectReason('');
     setSelectedBulkIds([]);
     shouldAutoSetStageRef.current = true;
   }, [positionId]);
@@ -225,7 +229,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
     let createdObjectUrl = '';
 
     const loadPreview = async () => {
-      if (!panelMounted) return;
+      if (!panelMounted || massRejectOpen) return;
       if (!selectedCandidate?._id || !selectedCandidate.resumeUrl) {
         setPreviewUrl('');
         setPreviewMode('empty');
@@ -298,7 +302,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
       active = false;
       if (createdObjectUrl) URL.revokeObjectURL(createdObjectUrl);
     };
-  }, [selectedCandidate?._id, panelMounted]);
+  }, [selectedCandidate?._id, panelMounted, massRejectOpen]);
 
   const handleReviewAction = async (action) => {
     if (!selectedCandidate) return;
@@ -408,6 +412,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
       toast.success(`Rejected ${res.updatedCount || selectedBulkIds.length} candidate(s)`);
       setMassRejectOpen(false);
       setRejectReasons({});
+      setSharedRejectReason('');
       setSelectedBulkIds([]);
       await loadQueue(true);
       if (onCountsChanged) onCountsChanged();
@@ -517,7 +522,9 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                     disabled={bulkLoading}
                     onClick={() => {
                       setRejectReasons({});
+                      setSharedRejectReason('');
                       setMassRejectOpen(true);
+                      setShowRightPanel(true);
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shadow-xs disabled:opacity-50"
                   >
@@ -618,6 +625,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                         key={c._id}
                         onClick={() => {
                           setSelectedId(c._id);
+                          setMassRejectOpen(false);
                           setShowRightPanel(true);
                         }}
                         className={`cursor-pointer transition hover:bg-indigo-50/40 ${isChecked ? 'bg-emerald-50/40' : ''}`}
@@ -696,12 +704,14 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                     tabIndex={0}
                     onClick={() => {
                       setSelectedId(c._id);
+                      setMassRejectOpen(false);
                       setShowRightPanel(true);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setSelectedId(c._id);
+                        setMassRejectOpen(false);
                         setShowRightPanel(true);
                       }
                     }}
@@ -839,7 +849,157 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
               panelExpanded ? 'translate-x-0' : 'translate-x-5'
             } w-full lg:w-[66.666667cqw] lg:absolute lg:inset-y-0 lg:left-0 flex flex-col min-h-0 overflow-y-auto p-3 space-y-2.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
           >
-          {!selectedCandidate ? (
+          {massRejectOpen ? (
+            <form onSubmit={handleMassReject} className="flex-1 flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden min-h-0 animate-fade-in-soft">
+              <div className="px-4 py-3 border-b border-slate-200 bg-rose-50/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <XCircle size={15} />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Mass Reject Candidates ({selectedBulkIds.length})</h3>
+                    <p className="text-[11px] text-slate-500">Provide a rejection reason for each selected candidate.</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {selectedCandidate && (
+                    <button
+                      type="button"
+                      onClick={() => setMassRejectOpen(false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700"
+                    >
+                      <ChevronLeft size={12} /> Back to Resume
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMassRejectOpen(false);
+                      if (onClose) onClose();
+                      else setShowRightPanel(false);
+                    }}
+                    title="Close panel"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-600"
+                  >
+                    <X size={12} /> Close
+                  </button>
+                </div>
+              </div>
+
+              {selectedBulkIds.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500 space-y-2">
+                  <XCircle size={28} className="text-slate-300" />
+                  <p className="text-xs font-medium text-slate-700">No candidates selected for mass reject.</p>
+                  <p className="text-[11px] text-slate-400">Select candidates from the left panel or return to the resume preview.</p>
+                  <button
+                    type="button"
+                    onClick={() => setMassRejectOpen(false)}
+                    className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700"
+                  >
+                    Back to Resume
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center gap-2 shrink-0">
+                    <input
+                      type="text"
+                      value={sharedRejectReason}
+                      onChange={(e) => setSharedRejectReason(e.target.value)}
+                      placeholder="Apply same reason to all selected candidates..."
+                      className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-rose-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!sharedRejectReason.trim()}
+                      onClick={() => {
+                        const reason = sharedRejectReason.trim();
+                        if (!reason) return;
+                        setRejectReasons((prev) => {
+                          const next = { ...prev };
+                          selectedBulkIds.forEach((cid) => {
+                            next[cid] = reason;
+                          });
+                          return next;
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold disabled:opacity-40"
+                    >
+                      Apply to All
+                    </button>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                    {selectedBulkIds.map((cid) => {
+                      const cand = candidates.find((c) => c._id === cid);
+                      return (
+                        <div key={cid} className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <div className="flex items-center gap-2 sm:w-52 shrink-0 min-w-0">
+                            <span className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                              {getInitials(cand?.candidateName || 'C')}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-800 truncate" title={cand?.candidateName || cid}>
+                                {cand?.candidateName || 'Candidate'}
+                              </div>
+                              <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                                <span>{cand?.totalExperience || 0} yrs exp</span>
+                                {cand?.aiScreening?.status === 'screened' && (
+                                  <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold border ${getMatchBadgeClasses(cand.aiScreening.matchScore)}`}>
+                                    {cand.aiScreening.matchScore}%
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <input
+                            type="text"
+                            required
+                            value={rejectReasons[cid] || ''}
+                            onChange={(e) => setRejectReasons((prev) => ({ ...prev, [cid]: e.target.value }))}
+                            placeholder="Enter rejection reason..."
+                            className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-rose-400 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => toggleSelectCandidate(cid)}
+                            title="Remove from mass reject"
+                            aria-label={`Remove ${cand?.candidateName || 'candidate'}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 self-end sm:self-center shrink-0"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+                    <span className="text-[11px] text-slate-500">
+                      {selectedBulkIds.filter((cid) => (rejectReasons[cid] || '').trim()).length} / {selectedBulkIds.length} reason(s) filled
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMassRejectOpen(false)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={bulkLoading}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {bulkLoading ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={12} />}
+                        Reject {selectedBulkIds.length} Candidate(s)
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </form>
+          ) : !selectedCandidate ? (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-slate-200 p-8 relative">
               <button
                 type="button"
@@ -1087,48 +1247,6 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
 
       <ResumeUploadModal isOpen={uploadOpen} onClose={() => setUploadOpen(false)} position={position} canOverrideDuplicate onUploaded={() => loadQueue(true)} />
       <PositionAssignmentDrawer isOpen={assignOpen} onClose={() => setAssignOpen(false)} position={position} />
-
-      {massRejectOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form onSubmit={handleMassReject} className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Mass Reject Candidates ({selectedBulkIds.length})</h3>
-              <button type="button" onClick={() => setMassRejectOpen(false)} className="text-slate-400 hover:text-slate-600 text-xs font-semibold">
-                Close
-              </button>
-            </div>
-            <div className="p-4 overflow-y-auto space-y-2.5">
-              {selectedBulkIds.map((cid) => {
-                const cand = candidates.find((c) => c._id === cid);
-                return (
-                  <div key={cid} className="flex items-center gap-3">
-                    <span className="w-40 shrink-0 text-xs font-semibold text-slate-800 truncate" title={cand?.candidateName || cid}>
-                      {cand?.candidateName || 'Candidate'}
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={rejectReasons[cid] || ''}
-                      onChange={(e) => setRejectReasons((prev) => ({ ...prev, [cid]: e.target.value }))}
-                      placeholder="Enter rejection reason..."
-                      className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-rose-400 focus:outline-none"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
-              <button type="button" onClick={() => setMassRejectOpen(false)} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">
-                Cancel
-              </button>
-              <button type="submit" disabled={bulkLoading} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50">
-                {bulkLoading ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={12} />}
-                Reject {selectedBulkIds.length} Candidate(s)
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
