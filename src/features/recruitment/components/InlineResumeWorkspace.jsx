@@ -62,6 +62,10 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   const [interviewRoundNames, setInterviewRoundNames] = useState([]);
   const [selectedId, setSelectedId] = useState(initialCandidateId || '');
   const [showRightPanel, setShowRightPanel] = useState(true);
+  const [panelMounted, setPanelMounted] = useState(true);
+  const [panelExpanded, setPanelExpanded] = useState(true);
+  const panelTransitionTimerRef = useRef(null);
+  const panelRafRef = useRef(null);
   const [selectedBulkIds, setSelectedBulkIds] = useState([]);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [massRejectOpen, setMassRejectOpen] = useState(false);
@@ -134,6 +138,38 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   }, [positionId]);
 
   useEffect(() => {
+    if (panelTransitionTimerRef.current) {
+      clearTimeout(panelTransitionTimerRef.current);
+      panelTransitionTimerRef.current = null;
+    }
+    if (panelRafRef.current) {
+      cancelAnimationFrame(panelRafRef.current);
+      panelRafRef.current = null;
+    }
+
+    if (showRightPanel) {
+      setPanelMounted(true);
+      panelRafRef.current = requestAnimationFrame(() => {
+        panelRafRef.current = requestAnimationFrame(() => {
+          setPanelExpanded(true);
+          panelRafRef.current = null;
+        });
+      });
+    } else {
+      setPanelExpanded(false);
+      panelTransitionTimerRef.current = setTimeout(() => {
+        setPanelMounted(false);
+        panelTransitionTimerRef.current = null;
+      }, 280);
+    }
+
+    return () => {
+      if (panelTransitionTimerRef.current) clearTimeout(panelTransitionTimerRef.current);
+      if (panelRafRef.current) cancelAnimationFrame(panelRafRef.current);
+    };
+  }, [showRightPanel]);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [positionId, search, statusFilter, interestFilter, sortBy, pageSize]);
 
@@ -189,6 +225,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
     let createdObjectUrl = '';
 
     const loadPreview = async () => {
+      if (!panelMounted) return;
       if (!selectedCandidate?._id || !selectedCandidate.resumeUrl) {
         setPreviewUrl('');
         setPreviewMode('empty');
@@ -261,7 +298,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
       active = false;
       if (createdObjectUrl) URL.revokeObjectURL(createdObjectUrl);
     };
-  }, [selectedCandidate?._id]);
+  }, [selectedCandidate?._id, panelMounted]);
 
   const handleReviewAction = async (action) => {
     if (!selectedCandidate) return;
@@ -382,7 +419,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
   };
 
   return (
-    <div className={`${fullHeight ? 'h-[calc(100vh-4rem)]' : (showRightPanel ? 'lg:h-[1180px] min-h-[980px]' : 'lg:max-h-[860px] min-h-[360px]')} flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden`}>
+    <div className={`${fullHeight ? 'h-[calc(100vh-4rem)]' : (panelExpanded ? 'lg:min-h-[1180px] lg:max-h-[1180px] min-h-[980px]' : 'lg:max-h-[860px] min-h-[360px]')} flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-[min-height,max-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}>
       {/* Top Position Header Bar */}
       <div className="bg-slate-50 border-b border-slate-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
@@ -423,9 +460,18 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
       </div>
 
       {/* SPLIT-SCREEN PARTITION: LEFT = Candidate Details List, RIGHT = Collapsible Resume + Approve/Reject */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+      <div
+        style={{ containerType: 'inline-size' }}
+        className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden"
+      >
         {/* LEFT PANEL — Candidates & Key Details on this Requisition */}
-        <div className={`${showRightPanel ? 'lg:col-span-4 border-r border-slate-200' : 'lg:col-span-12'} bg-white flex flex-col min-h-0 h-full overflow-hidden`}>
+        <div
+          className={`${
+            panelExpanded
+              ? 'lg:w-1/3 border-b lg:border-b-0 lg:border-r border-slate-200'
+              : 'lg:w-full border-r-0 border-transparent'
+          } w-full bg-white flex flex-col min-h-0 lg:self-stretch overflow-hidden transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+        >
           <div className="p-2.5 border-b border-slate-100 space-y-2 bg-slate-50/70 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -444,7 +490,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                   Candidates ({filteredCandidates.length})
                 </h3>
               </div>
-              {!showRightPanel && filteredCandidates.length > 0 && (
+              {!panelMounted && filteredCandidates.length > 0 && (
                 <span className="text-[10px] font-medium text-indigo-600">
                   Click any candidate to view resume
                 </span>
@@ -498,8 +544,8 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                 </div>
               </div>
             )}
-            <div className={showRightPanel ? 'space-y-1.5' : 'flex flex-wrap items-center gap-1.5'}>
-              <div className={`relative ${showRightPanel ? '' : 'flex-1 min-w-[200px]'}`}>
+            <div className={panelMounted ? 'space-y-1.5' : 'flex flex-wrap items-center gap-1.5'}>
+              <div className={`relative ${panelMounted ? '' : 'flex-1 min-w-[200px]'}`}>
                 <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -509,7 +555,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                   className="w-full pl-8 pr-2.5 py-1 rounded-lg border border-slate-200 text-[11px] bg-white"
                 />
               </div>
-              <div className={showRightPanel ? (approvedOnly ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 gap-1.5') : 'flex items-center gap-1.5'}>
+              <div className={panelMounted ? (approvedOnly ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 gap-1.5') : 'flex items-center gap-1.5'}>
                 {!approvedOnly && (
                   <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] bg-white">
                     <option value="All">All Statuses</option>
@@ -530,7 +576,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
             </div>
           </div>
 
-          <div ref={listScrollRef} className={`flex-1 min-h-0 overflow-y-auto ${!showRightPanel && filteredCandidates.length > 0 ? 'bg-white' : 'divide-y divide-slate-100'}`}>
+          <div ref={listScrollRef} className={`flex-1 min-h-0 overflow-y-auto ${!panelMounted && filteredCandidates.length > 0 ? 'bg-white' : 'divide-y divide-slate-100'}`}>
             {loading ? (
               <div className="p-8 text-center text-xs text-slate-400">Loading candidates...</div>
             ) : filteredCandidates.length === 0 ? (
@@ -540,8 +586,8 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                   + Upload Candidate Resume
                 </button>
               </div>
-            ) : !showRightPanel ? (
-              <div className="overflow-x-auto">
+            ) : !panelMounted ? (
+              <div className="overflow-x-auto animate-fade-in-soft">
                 <table className="w-full text-left text-[11px]">
                   <thead className="bg-slate-50/95 sticky top-0 z-10 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
                     <tr>
@@ -779,8 +825,20 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
         </div>
 
         {/* RIGHT PANEL — Candidate Resume Preview + Approve / Reject Actions */}
-        {showRightPanel && (
-        <div className="lg:col-span-8 flex flex-col min-h-0 h-full bg-slate-50/50 overflow-y-auto p-3 space-y-2.5">
+        {panelMounted && (
+        <div
+          aria-hidden={!panelExpanded}
+          className={`${
+            panelExpanded
+              ? 'max-h-[2400px] lg:max-h-none lg:w-2/3 opacity-100'
+              : 'max-h-0 lg:max-h-none lg:w-0 opacity-0 pointer-events-none'
+          } w-full shrink-0 min-h-0 lg:self-stretch lg:relative bg-slate-50/50 overflow-hidden transition-[width,max-height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+        >
+          <div
+            className={`${
+              panelExpanded ? 'translate-x-0' : 'translate-x-5'
+            } w-full lg:w-[66.666667cqw] lg:absolute lg:inset-y-0 lg:left-0 flex flex-col min-h-0 overflow-y-auto p-3 space-y-2.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+          >
           {!selectedCandidate ? (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-slate-200 p-8 relative">
               <button
@@ -966,21 +1024,21 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                     </div>
                   )}
                   {previewMode === 'pdf' && previewUrl && (
-                    <iframe title="Resume PDF Preview" src={`${previewUrl}#toolbar=0&view=FitH`} className="w-full h-[945px] border-0" />
+                    <iframe title="Resume PDF Preview" src={`${previewUrl}#toolbar=0&view=FitH`} className={`w-full h-[945px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`} />
                   )}
-                  <div ref={docxContainerRef} className={previewMode === 'docx' ? 'p-5 bg-white min-h-[945px] text-sm' : 'hidden'} />
+                  <div ref={docxContainerRef} className={previewMode === 'docx' ? `p-5 bg-white min-h-[945px] text-sm transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}` : 'hidden'} />
                   {previewMode === 'office' && previewUrl && (
                     <iframe
                       title="Word Document Viewer"
                       src={`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(previewUrl)}`}
-                      className="w-full h-[945px] border-0"
+                      className={`w-full h-[945px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`}
                     />
                   )}
                   {previewMode === 'external' && previewUrl && (
                     <iframe
                       title="Document Viewer"
                       src={`https://docs.google.com/gview?url=${encodeURIComponent(previewUrl)}&embedded=true`}
-                      className="w-full h-[945px] border-0"
+                      className={`w-full h-[945px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`}
                     />
                   )}
                 </div>
@@ -1022,6 +1080,7 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
               </div>
             </>
           )}
+          </div>
         </div>
         )}
       </div>
