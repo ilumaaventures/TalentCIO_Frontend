@@ -5,6 +5,8 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { FileText, Download, Upload, CheckCircle, Clock, AlertCircle, Eye, Trash2, Settings2, HelpCircle, X, RefreshCw, FileSignature, Briefcase, UserCheck, ScrollText, Check, ChevronDown, ChevronUp, MoreVertical, FileDown, Layout, Type, UserPlus, Search, Filter, AlertTriangle, Users, Send, Square, CheckSquare, Mail, Edit2, Key, ArrowRightCircle, Camera, MapPin } from 'lucide-react';
 import { loadDocxRenderAsync } from '@/lib/dynamicLibs';
+
+const externalAxios = axios.create({ withCredentials: false });
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
@@ -1332,9 +1334,9 @@ const Onboarding = () => {
       if (previewBlob) setPreviewBlob(null);
 
       // Use configured api instance for internal routes to get headers/base URL, 
-      // but use raw axios for external Cloudinary URLs to avoid CORS/BaseURL issues.
+      // but use isolated uncredentialed axios for external Cloudinary URLs so third-party CORS works on Mac/iOS too.
       const isInternal = url.startsWith('/') || url.startsWith('onboarding');
-      const res = await (isInternal ? api : axios).get(url, { responseType: 'blob' });
+      const res = await (isInternal ? api : externalAxios).get(url, { responseType: 'blob' });
       setPreviewBlob(res.data);
     } catch (err) {
       console.error('File preview error:', err);
@@ -2299,19 +2301,38 @@ const Onboarding = () => {
                   ];
 
                   const dynamicPlaceholders = [];
+                  const seenTags = new Set(basePlaceholders.map(p => p.tag));
+                  const addTag = (tag, desc) => {
+                    if (!tag || seenTags.has(tag)) return;
+                    seenTags.add(tag);
+                    dynamicPlaceholders.push({ tag, desc });
+                  };
+
                   if (payrollConfig?.salaryComponents) {
                     payrollConfig.salaryComponents.forEach(c => {
                       if (['basic', 'hra', 'special'].includes(c.id)) return;
-                      const cleanId = c.id.replace(/([A-Z])/g, '_$1').toLowerCase();
-                      dynamicPlaceholders.push({ tag: `{${cleanId}}`, desc: `${c.name} (Monthly)` });
-                      dynamicPlaceholders.push({ tag: `{${cleanId}_annual}`, desc: `${c.name} (Annual)` });
+                      const isCustomTimestamp = /^custom_\d+$/i.test(c.id || '');
+                      const cleanId = isCustomTimestamp && c.name
+                        ? c.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+                        : String(c.id || '').replace(/([A-Z])/g, '_$1').toLowerCase();
+                      if (!cleanId) return;
+                      addTag(`{${cleanId}}`, `${c.name} (Monthly)`);
+                      addTag(`{${cleanId}_annual}`, `${c.name} (Annual)`);
                     });
                   }
 
                   return [...basePlaceholders, ...dynamicPlaceholders].map(p => (
-                    <div key={p.tag} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                      <span style={{ fontFamily: 'Calibri, "Segoe UI", sans-serif', fontSize: '12pt', fontWeight: '600', color: '#0f172a' }}>{p.tag}</span>
-                      <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>{p.desc}</span>
+                    <div
+                      key={p.tag}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(p.tag);
+                        toast.success(`Copied ${p.tag}`);
+                      }}
+                      title="Click to copy placeholder"
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', cursor: 'pointer' }}
+                    >
+                      <span style={{ fontFamily: 'Calibri, "Segoe UI", sans-serif', fontSize: '12pt', fontWeight: '600', color: '#0f172a', wordBreak: 'break-word' }}>{p.tag}</span>
+                      <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', textAlign: 'right' }}>{p.desc}</span>
                     </div>
                   ));
                 })()}
@@ -2502,7 +2523,7 @@ const Onboarding = () => {
       {/* Detail Modal / Slide-out */}
       {showDetailModal && (
         <div onClick={closeDetailModal} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'flex-end', zIndex: 1000 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', width: '100%', maxWidth: '720px', height: '100vh', overflow: 'auto', boxShadow: '-8px 0 32px rgba(15,23,42,0.12)', animation: 'slideIn 0.3s ease-out' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', width: '100%', maxWidth: '720px', height: '100dvh', maxHeight: '100vh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', boxShadow: '-8px 0 32px rgba(15,23,42,0.12)', animation: 'slideIn 0.3s ease-out' }}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
               <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: '#0f172a' }}>Employee Details</h2>
               <button onClick={closeDetailModal} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: '4px' }}><X size={20} /></button>
@@ -3320,10 +3341,23 @@ const Onboarding = () => {
               )}
             </div>
 
-            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
               <button onClick={() => { setShowPreviewModal(false); }} style={{ padding: '10px 24px', border: '1px solid #d1d5db', borderRadius: '8px', background: '#fff', cursor: 'pointer', fontWeight: '600', fontSize: '14px', color: '#475569' }}>
                 Close Preview
               </button>
+              {previewBlob?.type === 'application/pdf' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = window.URL.createObjectURL(previewBlob);
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                    setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+                  }}
+                  style={{ padding: '10px 18px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
+                >
+                  Open in New Tab
+                </button>
+              )}
               <button
                 onClick={handleDownloadCurrent}
                 disabled={!previewBlob}
