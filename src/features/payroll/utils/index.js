@@ -951,6 +951,7 @@ export const buildMasterSalaryStructure = (source = {}, configInput = {}) => {
     ptEnabled,
     lwfEnabled,
     gratuityEnabled,
+    tdsEnabled,
     ltaEnabled,
     includePfInCTC,
     includeGratuityInCTC,

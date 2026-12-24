@@ -2463,7 +2463,7 @@ const ReviseSalaryDetailsTab = () => {
                     case 'pt': r.push(cleanStr(row.ptEnabled ? `Yes (₹${c.professionalTax || 0})` : 'No')); break;
                     case 'gratuity': r.push(cleanStr(row.gratuityEnabled ? (row.includeGratuityInCTC ? 'Yes (In CTC)' : 'Yes') : 'No')); break;
                     case 'lwf': r.push(cleanStr(row.lwfEnabled ? 'Yes' : 'No')); break;
-                    case 'tds': r.push(cleanStr(row.tdsEnabled ? 'Yes' : 'No')); break;
+                    case 'tds': r.push(cleanStr(row.tdsEnabled ? (c.tds > 0 ? `Yes (₹${c.tds})` : 'Yes (Exempt ₹0)') : 'No')); break;
                     case 'ltaStatutory': r.push(cleanStr(row.ltaEnabled ? 'Yes' : 'No')); break;
                     case 'deductions': r.push(c.totalDeductions || 0); break;
                     case 'takeHome': r.push(c.netTakeHome || 0); break;
@@ -2546,6 +2546,15 @@ const ReviseSalaryDetailsTab = () => {
             hra: String(c.hraMaster || 0),
             specialAllowance: String(c.specialAllowance || 0),
             monthlyGross: String(c.grossMaster || 0),
+            pfEmployer: String(c.pfEmployer || 0),
+            pfEmployee: String(c.pfEmployee || 0),
+            esiEmployer: String(c.esiEmployer || 0),
+            esiEmployee: String(c.esiEmployee || 0),
+            professionalTax: String(c.professionalTax || 0),
+            lwfEmployer: String(c.lwfEmployer || 0),
+            lwfEmployee: String(c.lwfEmployee || 0),
+            gratuity: String(c.gratuity || 0),
+            tds: String(c.tds || 0),
             netTakeHome: String(c.netTakeHome || 0)
         };
     }, [payrollConfig]);
@@ -3509,9 +3518,17 @@ const ReviseSalaryDetailsTab = () => {
                                 />
                                 <span>TDS</span>
                             </label>
-                            <span className={`text-[9px] font-medium block ${row.tdsEnabled ? 'text-blue-700 font-semibold' : 'text-slate-400'}`}>
-                                {row.tdsEnabled ? 'Deduction On' : 'Disabled'}
-                            </span>
+                            {row.tdsEnabled ? (
+                                c.tds > 0 ? (
+                                    <div className="text-[9px] font-mono tabular-nums text-rose-700 font-semibold whitespace-nowrap">
+                                        ₹{Math.round(c.tds).toLocaleString('en-IN')}/mo
+                                    </div>
+                                ) : (
+                                    <span className="text-[9px] text-emerald-700 block font-semibold">Exempt (₹0)</span>
+                                )
+                            ) : (
+                                <span className="text-[9px] text-slate-400 block font-medium">Disabled (₹0)</span>
+                            )}
                         </div>
                     </td>
                 );
