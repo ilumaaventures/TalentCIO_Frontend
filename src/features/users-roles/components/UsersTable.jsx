@@ -48,6 +48,8 @@ const UsersTable = ({
     setFilterDepartment,
     filterEmploymentType,
     setFilterEmploymentType,
+    filterWorkforceType = 'workforce',
+    setFilterWorkforceType,
     filterJoiningDate,
     setFilterJoiningDate,
     departmentOptions,
@@ -163,29 +165,49 @@ const UsersTable = ({
                     </div>
                 </div>
 
-                {/* Active / Inactive Tabs */}
-                <div className="flex items-center rounded-lg bg-slate-200/70 p-0.5 self-start lg:self-auto shrink-0">
-                    {['Active', 'Inactive'].map((status) => {
-                        const statusKey = status.toLowerCase();
-                        const isSelected = filterStatus === statusKey;
-                        return (
-                            <button
-                                key={status}
-                                type="button"
-                                onClick={() => {
-                                    setFilterStatus(statusKey);
-                                    if (setCurrentPage) setCurrentPage(1);
-                                }}
-                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                                    isSelected
-                                        ? 'bg-white text-slate-900 shadow-xs'
-                                        : 'text-slate-500 hover:text-slate-700'
-                                }`}
-                            >
-                                {status}
-                            </button>
-                        );
-                    })}
+                {/* Workforce Category Dropdown + Active / Inactive Tabs */}
+                <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto shrink-0">
+                    {setFilterWorkforceType && (
+                        <select
+                            value={filterWorkforceType || 'workforce'}
+                            onChange={(e) => {
+                                setFilterWorkforceType(e.target.value);
+                                if (setCurrentPage) setCurrentPage(1);
+                            }}
+                            aria-label="Filter by workforce category"
+                            className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none transition-all shadow-sm hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 cursor-pointer"
+                        >
+                            <option value="workforce">Workforce</option>
+                            <option value="Internal">Internals</option>
+                            <option value="Vendor">Vendors</option>
+                            <option value="all">All Users</option>
+                        </select>
+                    )}
+
+                    {/* Active / Inactive Tabs */}
+                    <div className="flex items-center rounded-lg bg-slate-200/70 p-0.5">
+                        {['Active', 'Inactive'].map((status) => {
+                            const statusKey = status.toLowerCase();
+                            const isSelected = filterStatus === statusKey;
+                            return (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    onClick={() => {
+                                        setFilterStatus(statusKey);
+                                        if (setCurrentPage) setCurrentPage(1);
+                                    }}
+                                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+                                        isSelected
+                                            ? 'bg-white text-slate-900 shadow-xs'
+                                            : 'text-slate-500 hover:text-slate-700'
+                                    }`}
+                                >
+                                    {status}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             </div>
 
@@ -261,9 +283,20 @@ const UsersTable = ({
                                 </td>
                                 <td className="px-2.5 py-1.5 text-slate-600 truncate max-w-25 text-xs">{employee.department || '-'}</td>
                                 <td className="px-2.5 py-1.5">
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
-                                        {employee.employmentType || 'Full Time'}
-                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                                            {employee.employmentType || 'Full Time'}
+                                        </span>
+                                        {employee.isTotalWorkforce === false && employee.nonWorkforceType && (
+                                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold border whitespace-nowrap ${
+                                                employee.nonWorkforceType === 'Vendor'
+                                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                    : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                            }`}>
+                                                {employee.nonWorkforceType}
+                                            </span>
+                                        )}
+                                    </div>
                                 </td>
                                 <td className="px-2.5 py-1.5 text-slate-600">
                                     {employee.reportingManagers && employee.reportingManagers.length > 0 ? (

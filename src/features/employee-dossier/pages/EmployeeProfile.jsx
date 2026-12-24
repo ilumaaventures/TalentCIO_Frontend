@@ -14,6 +14,8 @@ import { restoreBinItem } from '@/features/recycle-bin/api/bin';
 import { buildMasterSalaryStructure, PT_STATE_LIST, createDefaultSalaryData } from '@/features/payroll/utils/payroll';
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import EmploymentTypeSelect from '@/features/users-roles/components/EmploymentTypeSelect';
+import WorkforceSelectionFields from '@/features/users-roles/components/WorkforceSelectionFields';
+import SearchableUserSelect from '@/components/common/SearchableUserSelect';
 import ImpersonateConfirmModal from '@/features/users-roles/components/ImpersonateConfirmModal';
 import { isImpersonationTargetEligible } from '@/features/users-roles/utils/impersonationEligibility';
 import DepartmentFormModal from '@/features/organization/components/DepartmentFormModal';
@@ -100,6 +102,7 @@ const EmployeeProfile = () => {
         attendanceMode: 'clock_in_out',
         attendanceShiftCode: 'general',
         isTotalWorkforce: true,
+        nonWorkforceType: '',
         directReports: [],
         reportingManagers: []
     });
@@ -449,6 +452,7 @@ const EmployeeProfile = () => {
                 attendanceMode: userData.attendanceMode || 'clock_in_out',
                 attendanceShiftCode: userData.attendanceShiftCode || 'general',
                 isTotalWorkforce: userData.isTotalWorkforce !== false,
+                nonWorkforceType: userData.isTotalWorkforce === false ? (userData.nonWorkforceType || '') : '',
                 directReports: userData.directReports?.map(u => u._id) || [],
                 reportingManagers: userData.reportingManagers?.map(u => (typeof u === 'object' ? u._id : u)) || [],
                 salary: salaryData
@@ -604,9 +608,17 @@ const EmployeeProfile = () => {
 
     const handleEditSubmit = async (e) => {
         e.preventDefault();
+        if (formData.isTotalWorkforce === false && !['Internal', 'Vendor'].includes(formData.nonWorkforceType)) {
+            toast.error('Please select Internal or Vendor when Total Workforce is No');
+            return;
+        }
         try {
             const loadingToast = toast.loading('Updating user...');
-            await api.put(`/admin/users/${id}`, formData);
+            const payload = {
+                ...formData,
+                nonWorkforceType: formData.isTotalWorkforce === false ? formData.nonWorkforceType : null,
+            };
+            await api.put(`/admin/users/${id}`, payload);
             toast.success('User updated successfully', { id: loadingToast });
             // Refresh data and switch back to overview
             await fetchData();
@@ -883,6 +895,27 @@ const EmployeeProfile = () => {
                                                 {profile.joiningDate ? format(new Date(profile.joiningDate), 'MMM dd, yyyy') : 'N/A'}
                                             </p>
                                         </div>
+                                        <div>
+                                            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Total Workforce</p>
+                                            <p className="text-[14px] font-semibold text-slate-800 flex items-center gap-2">
+                                                {profile.isTotalWorkforce !== false ? (
+                                                    <span>Yes (Counted in headcount)</span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-2">
+                                                        <span>No</span>
+                                                        {profile.nonWorkforceType && (
+                                                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${
+                                                                profile.nonWorkforceType === 'Vendor'
+                                                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                                    : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                                            }`}>
+                                                                {profile.nonWorkforceType}
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                )}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1060,11 +1093,10 @@ const EmployeeProfile = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Primary Reporting Manager</label>
-                                        <select
-                                            name="primaryManagerId"
+                                        <SearchableUserSelect
+                                            users={allUsers.filter((u) => u._id !== profile._id)}
                                             value={formData.primaryManagerId || formData.reportingManagers?.[0] || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
+                                            onChange={(val) => {
                                                 setFormData((prev) => ({
                                                     ...prev,
                                                     primaryManagerId: val,
@@ -1072,17 +1104,12 @@ const EmployeeProfile = () => {
                                                     reportingManagers: val ? [val] : []
                                                 }));
                                             }}
-                                            className="zoho-input"
-                                        >
-                                            <option value="">-- No Manager (Root / Executive) --</option>
-                                            {allUsers
-                                                .filter((u) => u._id !== profile._id)
-                                                .map((u) => (
-                                                    <option key={u._id} value={u._id}>
-                                                        {u.firstName} {u.lastName} ({u.email})
-                                                    </option>
-                                                ))}
-                                        </select>
+                                            placeholder="-- No Manager (Root / Executive) --"
+                                            clearLabel="-- No Manager (Root / Executive) --"
+                                            searchPlaceholder="Search manager by name, email or code..."
+                                            inactiveWarningText="Selected manager is currently inactive."
+                                            emptyMessage="No users found"
+                                        />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Employee Code</label>
@@ -1150,38 +1177,13 @@ const EmployeeProfile = () => {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Total Workforce</label>
-                                        <div className="flex items-center gap-3 mt-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => setFormData({ ...formData, isTotalWorkforce: true })}
-                                                className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
-                                                    formData.isTotalWorkforce !== false
-                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                }`}
-                                            >
-                                                Yes
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setFormData({ ...formData, isTotalWorkforce: false })}
-                                                className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
-                                                    formData.isTotalWorkforce === false
-                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                }`}
-                                            >
-                                                No
-                                            </button>
-                                            <span className="text-[11px] text-slate-400 leading-tight">
-                                                {formData.isTotalWorkforce !== false ? 'Count in headcount' : 'Exclude from headcount'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
+                                <WorkforceSelectionFields
+                                    isTotalWorkforce={formData.isTotalWorkforce}
+                                    nonWorkforceType={formData.nonWorkforceType}
+                                    onChange={({ isTotalWorkforce, nonWorkforceType }) =>
+                                        setFormData((prev) => ({ ...prev, isTotalWorkforce, nonWorkforceType }))
+                                    }
+                                />
 
                                 <div>
                                     <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Assign Subordinates (Users who report to this employee)</label>

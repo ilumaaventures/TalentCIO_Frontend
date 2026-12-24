@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import api from '@/lib/apiClient';
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import EmploymentTypeSelect from './EmploymentTypeSelect';
+import WorkforceSelectionFields from './WorkforceSelectionFields';
+import SearchableUserSelect from '@/components/common/SearchableUserSelect';
 import DepartmentFormModal from '@/features/organization/components/DepartmentFormModal';
 import DesignationFormModal from '@/features/organization/components/DesignationFormModal';
 
@@ -219,11 +221,10 @@ const UserFormModal = ({
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Primary Reporting Manager</label>
-                            <select
-                                name="primaryManagerId"
+                            <SearchableUserSelect
+                                users={users.filter((u) => !editingUser || u._id !== editingUser._id)}
                                 value={formData.primaryManagerId || formData.reportingManagers?.[0] || ''}
-                                onChange={(e) => {
-                                    const val = e.target.value;
+                                onChange={(val) => {
                                     setFormData((prev) => ({
                                         ...prev,
                                         primaryManagerId: val,
@@ -231,17 +232,12 @@ const UserFormModal = ({
                                         reportingManagers: val ? [val] : []
                                     }));
                                 }}
-                                className="zoho-input"
-                            >
-                                <option value="">-- No Manager (Root / Executive) --</option>
-                                {users
-                                    .filter((u) => !editingUser || u._id !== editingUser._id)
-                                    .map((u) => (
-                                        <option key={u._id} value={u._id}>
-                                            {u.firstName} {u.lastName} ({u.email})
-                                        </option>
-                                    ))}
-                            </select>
+                                placeholder="-- No Manager (Root / Executive) --"
+                                clearLabel="-- No Manager (Root / Executive) --"
+                                searchPlaceholder="Search manager by name, email or code..."
+                                inactiveWarningText="Selected manager is currently inactive."
+                                emptyMessage="No users found"
+                            />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Employee Code</label>
@@ -287,61 +283,39 @@ const UserFormModal = ({
                             </select>
                         </div>
 
-                        {/* 1. Total Workforce Toggle */}
+                        {/* 1. System Permission */}
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Total Workforce</label>
-                            <div className="flex items-center gap-3 mt-1.5">
+                            <div className="flex items-center justify-between mb-1">
+                                <label className="block text-xs font-bold text-slate-500 uppercase">System Permission</label>
                                 <button
                                     type="button"
-                                    onClick={() => setFormData({ ...formData, isTotalWorkforce: true })}
-                                    className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
-                                        formData.isTotalWorkforce !== false
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                    }`}
+                                    onClick={() => {
+                                        setShowModal(false);
+                                        navigate('/roles');
+                                    }}
+                                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-0.5 hover:underline"
                                 >
-                                    Yes
+                                    <Plus size={12} /> Add New +
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setFormData({ ...formData, isTotalWorkforce: false })}
-                                    className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
-                                        formData.isTotalWorkforce === false
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                    }`}
-                                >
-                                    No
-                                </button>
-                                <span className="text-[11px] text-slate-400 leading-tight">
-                                    {formData.isTotalWorkforce !== false ? 'Count in headcount' : 'Exclude from headcount'}
-                                </span>
                             </div>
+                            <select name="roleId" required value={formData.roleId} onChange={handleChange} className="zoho-input">
+                                <option value="">Select System Permission</option>
+                                {roles.map(r => (
+                                    <option key={r._id} value={r._id}>{r.name}</option>
+                                ))}
+                            </select>
                         </div>
                     </div>
 
-                    {/* 2. System Permission */}
-                    <div>
-                        <div className="flex items-center justify-between mb-1">
-                            <label className="block text-xs font-bold text-slate-500 uppercase">System Permission</label>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowModal(false);
-                                    navigate('/roles');
-                                }}
-                                className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-0.5 hover:underline"
-                            >
-                                <Plus size={12} /> Add New +
-                            </button>
-                        </div>
-                        <select name="roleId" required value={formData.roleId} onChange={handleChange} className="zoho-input">
-                            <option value="">Select System Permission</option>
-                            {roles.map(r => (
-                                <option key={r._id} value={r._id}>{r.name}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {/* Total Workforce Toggle & Internal / Vendor Fields */}
+                    <WorkforceSelectionFields
+                        isTotalWorkforce={formData.isTotalWorkforce}
+                        nonWorkforceType={formData.nonWorkforceType}
+                        onChange={({ isTotalWorkforce, nonWorkforceType }) =>
+                            setFormData((prev) => ({ ...prev, isTotalWorkforce, nonWorkforceType }))
+                        }
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                    />
 
                     {/* Direct Reports Multi-Select */}
                     <div>

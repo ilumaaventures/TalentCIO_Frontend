@@ -172,6 +172,8 @@ const CreateHiringRequest = () => {
         // Job Description
         jobDescription: '',
         jobDescriptionFile: '',
+        aiPrompt: '',
+        interviewQuestions: '',
         assignedUsers: [],
         analyticsViewers: [],
         isPublic: false,
@@ -288,6 +290,8 @@ const CreateHiringRequest = () => {
                         priority: data.hiringDetails.priority,
                         jobDescription: data.jobDescription || '',
                         jobDescriptionFile: data.jobDescriptionFile || '',
+                        aiPrompt: data.aiPrompt || '',
+                        interviewQuestions: data.interviewQuestions || '',
                         assignedUsers: Array.isArray(data.assignedUsers)
                             ? data.assignedUsers.map((assignedUser) => assignedUser?._id || assignedUser).filter(Boolean)
                             : [],
@@ -486,6 +490,8 @@ const CreateHiringRequest = () => {
                 publicJobDescription: formData.jobDescription,
                 publicJobTitle: formData.title,
                 jobDescriptionFile: formData.jobDescriptionFile,
+                aiPrompt: formData.aiPrompt,
+                interviewQuestions: formData.interviewQuestions,
                 isPublic: Boolean(formData.isPublic),
                 isJobVisible: Boolean(formData.isJobVisible ?? formData.isPublic),
                 isResourceGatewayPublic: Boolean(formData.isResourceGatewayPublic),
@@ -940,7 +946,36 @@ const CreateHiringRequest = () => {
                     </div>
                 </Section>
 
-                <Section title="5. Resume Email Notifications" icon={FileText}>
+                <Section title="6. AI-Prompt & Interview Questions" icon={FileText}>
+                    <div className="md:col-span-1">
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                            AI-Prompt
+                        </label>
+                        <textarea
+                            name="aiPrompt"
+                            value={formData.aiPrompt}
+                            onChange={handleChange}
+                            placeholder="Enter AI prompt or screening instructions for this requisition..."
+                            rows={5}
+                            className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                        />
+                    </div>
+                    <div className="md:col-span-1">
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                            Questions for the interviews
+                        </label>
+                        <textarea
+                            name="interviewQuestions"
+                            value={formData.interviewQuestions}
+                            onChange={handleChange}
+                            placeholder="Add interview questions for this requisition..."
+                            rows={5}
+                            className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                        />
+                    </div>
+                </Section>
+
+                <Section title="7. Resume Email Notifications" icon={FileText}>
                     <div className="md:col-span-2 space-y-4">
                         <label className="flex items-center gap-2.5 cursor-pointer select-none">
                             <input

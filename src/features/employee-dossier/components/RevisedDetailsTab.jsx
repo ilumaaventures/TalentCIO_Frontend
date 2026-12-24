@@ -21,6 +21,7 @@ import {
 
 import CompensationFormSection from '@/features/payroll/components/compensation/CompensationFormSection';
 import SalaryPreviewCard from '@/features/payroll/components/compensation/SalaryPreviewCard';
+import WorkforceSelectionFields from '@/features/users-roles/components/WorkforceSelectionFields';
 
 const MODULE_OPTIONS = [
     { id: 'employment', label: 'Employment & Org Structure', icon: Briefcase },
@@ -523,6 +524,7 @@ export const RevisedDetailsTab = ({
             workLocation: profile?.workLocation || profile?.user?.workLocation || emp.workLocation || emp.branch || 'Not Set',
             workforceStatus: emp.status || (profile?.isActive !== false ? 'Active' : 'Inactive'),
             isTotalWorkforce: profile?.isTotalWorkforce !== false,
+            nonWorkforceType: profile?.isTotalWorkforce === false ? (profile?.nonWorkforceType || '') : '',
             attendanceMode: resolvedAttendanceMode,
             attendanceShiftCode: resolvedAttendanceShift,
             roleId: roleIdVal,
@@ -757,6 +759,7 @@ export const RevisedDetailsTab = ({
             employmentType: currentEmployeeState.employmentType || 'Full Time',
             workLocation: currentEmployeeState.workLocation || '',
             isTotalWorkforce: currentEmployeeState.isTotalWorkforce !== false,
+            nonWorkforceType: currentEmployeeState.isTotalWorkforce === false ? (currentEmployeeState.nonWorkforceType || '') : '',
             attendanceMode: currentEmployeeState.attendanceMode || 'clock_in_out',
             attendanceShiftCode: currentEmployeeState.attendanceShiftCode || 'general',
             roleId: currentEmployeeState.roleId || ''
@@ -793,6 +796,7 @@ export const RevisedDetailsTab = ({
             if (ch.field === 'employmentType') formValues.employmentType = ch.revisedValue || 'Full Time';
             if (ch.field === 'workLocation') formValues.workLocation = ch.revisedValue || '';
             if (ch.field === 'isTotalWorkforce') formValues.isTotalWorkforce = Boolean(ch.revisedValue);
+            if (ch.field === 'nonWorkforceType') formValues.nonWorkforceType = ch.revisedValue || '';
             if (ch.field === 'attendanceMode') formValues.attendanceMode = ch.revisedValue || 'clock_in_out';
             if (ch.field === 'attendanceShift' || ch.field === 'attendanceShiftCode') formValues.attendanceShiftCode = ch.revisedValue || 'general';
             if (ch.field === 'roles' || ch.field === 'roleId') formValues.roleId = ch.revisedValue || '';
@@ -934,6 +938,19 @@ export const RevisedDetailsTab = ({
                     revisedDisplayValue: revisionForm.isTotalWorkforce !== false ? 'Yes (Included)' : 'No (Excluded)'
                 });
             }
+            const prevNonWorkforceType = currentEmployeeState.isTotalWorkforce === false ? (currentEmployeeState.nonWorkforceType || '') : '';
+            const nextNonWorkforceType = revisionForm.isTotalWorkforce === false ? (revisionForm.nonWorkforceType || '') : '';
+            if (forceAll ? (revisionForm.isTotalWorkforce === false && nextNonWorkforceType) : (nextNonWorkforceType !== prevNonWorkforceType)) {
+                changes.push({
+                    module: 'employment',
+                    field: 'nonWorkforceType',
+                    fieldLabel: 'Workforce Category',
+                    previousValue: prevNonWorkforceType || null,
+                    revisedValue: nextNonWorkforceType || null,
+                    previousDisplayValue: prevNonWorkforceType || 'Not Set',
+                    revisedDisplayValue: nextNonWorkforceType || 'Not Applicable'
+                });
+            }
             if (revisionForm.roleId && (forceAll || String(revisionForm.roleId) !== String(currentEmployeeState.roleId))) {
                 const roleObj = roles.find(r => String(r._id) === String(revisionForm.roleId));
                 changes.push({
@@ -1055,6 +1072,10 @@ export const RevisedDetailsTab = ({
     // Submit Create Revision
     const handleCreateRevision = async (e) => {
         e.preventDefault();
+        if (selectedModules.includes('employment') && revisionForm.isTotalWorkforce === false && !['Internal', 'Vendor'].includes(revisionForm.nonWorkforceType)) {
+            toast.error('Please select Internal or Vendor when Total Workforce is No');
+            return;
+        }
         const changes = compileChangesPayload(false);
 
         if (changes.length === 0) {
@@ -1103,6 +1124,10 @@ export const RevisedDetailsTab = ({
     const handleUpdateScheduledRevision = async (e) => {
         e.preventDefault();
         if (!selectedRevision) return;
+        if (selectedModules.includes('employment') && revisionForm.isTotalWorkforce === false && !['Internal', 'Vendor'].includes(revisionForm.nonWorkforceType)) {
+            toast.error('Please select Internal or Vendor when Total Workforce is No');
+            return;
+        }
 
         const changes = compileChangesPayload(true);
         if (changes.length === 0) {
@@ -1462,7 +1487,10 @@ export const RevisedDetailsTab = ({
                                 const empTypeVal = changesByField['employmentType']?.revisedDisplayValue || empState.employmentType || 'Full Time';
                                 const workLocVal = changesByField['workLocation']?.revisedDisplayValue || empState.workLocation || 'Not Set';
                                 const roleVal = changesByField['roleId']?.revisedDisplayValue || changesByField['roles']?.revisedDisplayValue || empState.roleName || 'Employee';
-                                const isTotalWorkforceVal = changesByField['isTotalWorkforce'] !== undefined ? (changesByField['isTotalWorkforce'].revisedValue ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)') : (empState.isTotalWorkforce ? 'Yes (Counted in total workforce)' : 'No (Excluded from headcount)');
+                                const nonWorkforceTypeVal = changesByField['nonWorkforceType']?.revisedValue ?? (empState.isTotalWorkforce === false ? empState.nonWorkforceType : '');
+                                const isTotalWorkforceVal = changesByField['isTotalWorkforce'] !== undefined
+                                    ? (changesByField['isTotalWorkforce'].revisedValue ? 'Yes (Counted in total workforce)' : `No (Excluded from headcount${nonWorkforceTypeVal ? ` - ${nonWorkforceTypeVal}` : ''})`)
+                                    : (empState.isTotalWorkforce ? 'Yes (Counted in total workforce)' : `No (Excluded from headcount${nonWorkforceTypeVal ? ` - ${nonWorkforceTypeVal}` : ''})`);
 
                                 const attModeVal = changesByField['attendanceMode']?.revisedDisplayValue || (empState.attendanceMode === 'clock_in_out' ? 'Clock In / Out (Standard)' : empState.attendanceMode === 'present_only' ? 'Present Only' : empState.attendanceMode || 'Clock In / Out');
                                 const attShiftVal = changesByField['attendanceShiftCode']?.revisedDisplayValue || changesByField['attendanceShift']?.revisedDisplayValue || empState.attendanceShiftCode || 'general';
@@ -1836,6 +1864,12 @@ export const RevisedDetailsTab = ({
                                         after: changesByField['isTotalWorkforce'] ? (changesByField['isTotalWorkforce'].revisedDisplayValue || (changesByField['isTotalWorkforce'].revisedValue ? 'Yes (Included)' : 'No (Excluded)')) : 'Yes (Included)',
                                         isChanged: Boolean(changesByField['isTotalWorkforce'])
                                     },
+                                    ...(changesByField['nonWorkforceType'] || prevSnap.nonWorkforceType || empState.nonWorkforceType ? [{
+                                        label: 'Workforce Category',
+                                        before: changesByField['nonWorkforceType']?.previousDisplayValue || prevSnap.nonWorkforceType || 'Not Set',
+                                        after: changesByField['nonWorkforceType']?.revisedDisplayValue || (empState.isTotalWorkforce === false ? empState.nonWorkforceType : 'Not Applicable') || 'Not Set',
+                                        isChanged: Boolean(changesByField['nonWorkforceType'])
+                                    }] : []),
                                     {
                                         label: 'System Permission',
                                         before: changesByField['roleId']?.previousDisplayValue || changesByField['roles']?.previousDisplayValue || prevSnap.roleName || 'Supervisor',
@@ -2448,38 +2482,15 @@ export const RevisedDetailsTab = ({
                                                 />
                                             </div>
 
-                                            <div>
-                                                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                                                    Count in Total Workforce
-                                                </label>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setRevisionForm({ ...revisionForm, isTotalWorkforce: true })}
-                                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                                                            revisionForm.isTotalWorkforce !== false
-                                                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                        }`}
-                                                    >
-                                                        Yes
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setRevisionForm({ ...revisionForm, isTotalWorkforce: false })}
-                                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                                                            revisionForm.isTotalWorkforce === false
-                                                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                        }`}
-                                                    >
-                                                        No
-                                                    </button>
-                                                    <span className="text-[10px] text-slate-400">
-                                                        {revisionForm.isTotalWorkforce !== false ? 'Count in headcount' : 'Exclude from headcount'}
-                                                    </span>
-                                                </div>
-                                            </div>
+                                            <WorkforceSelectionFields
+                                                compact
+                                                isTotalWorkforce={revisionForm.isTotalWorkforce}
+                                                nonWorkforceType={revisionForm.nonWorkforceType}
+                                                onChange={({ isTotalWorkforce, nonWorkforceType }) =>
+                                                    setRevisionForm((prev) => ({ ...prev, isTotalWorkforce, nonWorkforceType }))
+                                                }
+                                                className="sm:col-span-2 lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4"
+                                            />
 
                                             <div>
                                                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
@@ -3114,38 +3125,15 @@ export const RevisedDetailsTab = ({
                                                 />
                                             </div>
 
-                                            <div>
-                                                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                                                    Count in Total Workforce
-                                                </label>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setRevisionForm({ ...revisionForm, isTotalWorkforce: true })}
-                                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                                                            revisionForm.isTotalWorkforce !== false
-                                                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                        }`}
-                                                    >
-                                                        Yes
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setRevisionForm({ ...revisionForm, isTotalWorkforce: false })}
-                                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                                                            revisionForm.isTotalWorkforce === false
-                                                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                                        }`}
-                                                    >
-                                                        No
-                                                    </button>
-                                                    <span className="text-[10px] text-slate-400">
-                                                        {revisionForm.isTotalWorkforce !== false ? 'Count in headcount' : 'Exclude from headcount'}
-                                                    </span>
-                                                </div>
-                                            </div>
+                                            <WorkforceSelectionFields
+                                                compact
+                                                isTotalWorkforce={revisionForm.isTotalWorkforce}
+                                                nonWorkforceType={revisionForm.nonWorkforceType}
+                                                onChange={({ isTotalWorkforce, nonWorkforceType }) =>
+                                                    setRevisionForm((prev) => ({ ...prev, isTotalWorkforce, nonWorkforceType }))
+                                                }
+                                                className="sm:col-span-2 lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4"
+                                            />
 
                                             <div>
                                                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">

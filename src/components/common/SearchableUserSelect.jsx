@@ -9,6 +9,9 @@ const SearchableUserSelect = ({
     value = '',
     onChange,
     placeholder = 'Select User...',
+    clearLabel = '-- Select User... --',
+    searchPlaceholder = 'Search by name or email...',
+    inactiveWarningText = 'Current resolver is inactive. Please select an active team member.',
     disabled = false,
     error = false,
     selectedUserFallback = null,
@@ -171,10 +174,10 @@ const SearchableUserSelect = ({
             </div>
 
             {/* Inactive Warning Alert underneath trigger if current user is inactive */}
-            {isCurrentInactive && (
+            {isCurrentInactive && inactiveWarningText && (
                 <p className="text-[11px] text-amber-600 font-medium mt-1 flex items-center gap-1">
                     <AlertTriangle size={12} className="shrink-0" />
-                    Current resolver is inactive. Please select an active team member.
+                    {inactiveWarningText}
                 </p>
             )}
 
@@ -190,7 +193,7 @@ const SearchableUserSelect = ({
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search by name or email..."
+                                placeholder={searchPlaceholder}
                                 className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all font-medium text-slate-700"
                             />
                             {searchTerm && (
@@ -216,7 +219,7 @@ const SearchableUserSelect = ({
                                     : 'text-slate-500 hover:bg-slate-50'
                             }`}
                         >
-                            <span>-- Select User... --</span>
+                            <span>{clearLabel}</span>
                             {!value && <Check size={14} className="text-indigo-600" />}
                         </div>
 

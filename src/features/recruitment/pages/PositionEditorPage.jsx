@@ -41,6 +41,8 @@ export default function PositionEditorPage() {
     jobDescription: '',
     educationalRequirements: '',
     additionalRequirements: '',
+    aiPrompt: '',
+    interviewQuestions: '',
     positionOwnerId: '',
     priority: 'Medium',
     jdSource: null,
@@ -80,6 +82,8 @@ export default function PositionEditorPage() {
             jobDescription: p.jobDescription || '',
             educationalRequirements: p.educationalRequirements || '',
             additionalRequirements: p.additionalRequirements || '',
+            aiPrompt: p.aiPrompt || '',
+            interviewQuestions: p.interviewQuestions || '',
             positionOwnerId: p.positionOwnerId?._id || p.positionOwnerId || '',
             priority: p.priority || 'Medium',
             jdSource: p.jdSource || null,
@@ -177,6 +181,8 @@ export default function PositionEditorPage() {
         jobDescription: form.jobDescription,
         educationalRequirements: form.educationalRequirements,
         additionalRequirements: form.additionalRequirements,
+        aiPrompt: form.aiPrompt,
+        interviewQuestions: form.interviewQuestions,
         positionOwnerId: form.positionOwnerId,
         priority: form.priority,
         jdSource: form.jdSource || { parserMode: 'manual' },
@@ -459,6 +465,29 @@ export default function PositionEditorPage() {
             placeholder="Full role summary, responsibilities, and qualifications..."
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
           />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">AI-Prompt</label>
+            <textarea
+              rows={5}
+              value={form.aiPrompt}
+              onChange={(e) => setForm((p) => ({ ...p, aiPrompt: e.target.value }))}
+              placeholder="Enter AI prompt or screening instructions for this position..."
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Questions for the interviews</label>
+            <textarea
+              rows={5}
+              value={form.interviewQuestions}
+              onChange={(e) => setForm((p) => ({ ...p, interviewQuestions: e.target.value }))}
+              placeholder="Add interview questions for this position..."
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">

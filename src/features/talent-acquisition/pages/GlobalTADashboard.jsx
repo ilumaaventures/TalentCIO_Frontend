@@ -62,9 +62,37 @@ const SearchableFilterSelect = ({
         });
     }, [options]);
 
-    // Currently selected label
-    const selectedItem = normalizedOptions.find(o => String(o.value) === String(value));
-    const displayLabel = selectedItem ? (selectedItem.shortLabel || selectedItem.label) : allLabel;
+    // Normalize selected values into string array
+    const selectedValues = useMemo(() => {
+        if (Array.isArray(value)) return value.map(v => String(v));
+        if (value !== undefined && value !== null && String(value) !== '') return [String(value)];
+        return [];
+    }, [value]);
+
+    // Currently selected items & display label
+    const selectedItems = useMemo(() => {
+        const selectedSet = new Set(selectedValues);
+        return normalizedOptions.filter(o => selectedSet.has(String(o.value)));
+    }, [normalizedOptions, selectedValues]);
+
+    const hasSelection = selectedValues.length > 0;
+    const displayLabel = selectedValues.length === 0
+        ? allLabel
+        : selectedValues.length === 1
+            ? (selectedItems[0]?.shortLabel || selectedItems[0]?.label || selectedValues[0])
+            : `${selectedValues.length} Selected`;
+    const tooltipText = selectedValues.length > 0
+        ? selectedItems.map(i => i.label).join(', ')
+        : allLabel;
+
+    const toggleOption = (optValue) => {
+        const strVal = String(optValue);
+        const exists = selectedValues.includes(strVal);
+        const next = exists
+            ? selectedValues.filter(v => v !== strVal)
+            : [...selectedValues, strVal];
+        onChange(next);
+    };
 
     // Filter options by search term
     const filteredOptions = useMemo(() => {
@@ -114,23 +142,23 @@ const SearchableFilterSelect = ({
                     type="button"
                     onClick={() => setIsOpen(prev => !prev)}
                     className={`w-full flex items-center justify-between pl-8 pr-7 py-2 rounded-xl text-[11px] font-bold transition-all text-left truncate border ${
-                        isOpen || value
+                        isOpen || hasSelection
                             ? 'bg-white border-indigo-500 shadow-sm text-slate-800 ring-2 ring-indigo-50'
                             : 'bg-slate-50 border-transparent hover:bg-white hover:border-slate-200 text-slate-700'
                     }`}
-                    title={selectedItem?.label || allLabel}
+                    title={tooltipText}
                 >
                     <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                         {React.cloneElement(icon, { size: 13 })}
                     </div>
                     <span className="truncate">{displayLabel}</span>
                 </button>
-                {value ? (
+                {hasSelection ? (
                     <button
                         type="button"
                         onClick={(e) => {
                             e.stopPropagation();
-                            onChange('');
+                            onChange([]);
                         }}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded hover:bg-slate-100 transition-colors z-10"
                         title={`Clear ${label}`}
@@ -180,40 +208,42 @@ const SearchableFilterSelect = ({
                     <div className="max-h-56 overflow-y-auto space-y-0.5 scrollbar-thin">
                         <button
                             type="button"
-                            onClick={() => {
-                                onChange('');
-                                setIsOpen(false);
-                            }}
+                            onClick={() => onChange([])}
                             className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-left ${
-                                !value
+                                !hasSelection
                                     ? 'bg-indigo-50 text-indigo-600 font-bold'
                                     : 'text-slate-600 hover:bg-slate-50'
                             }`}
                         >
                             <span>{allLabel}</span>
-                            {!value && <Check size={13} className="text-indigo-600 shrink-0" />}
+                            {!hasSelection && <Check size={13} className="text-indigo-600 shrink-0" />}
                         </button>
 
                         {filteredOptions.length > 0 ? (
                             filteredOptions.map((opt) => {
-                                const isSelected = String(value) === String(opt.value);
+                                const isSelected = selectedValues.includes(String(opt.value));
                                 return (
                                     <button
                                         key={opt.value}
                                         type="button"
-                                        onClick={() => {
-                                            onChange(opt.value);
-                                            setIsOpen(false);
-                                        }}
-                                        className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-left group ${
+                                        onClick={() => toggleOption(opt.value)}
+                                        className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-left group ${
                                             isSelected
-                                                ? 'bg-indigo-50 text-indigo-600 font-bold'
+                                                ? 'bg-indigo-50/80 text-indigo-700 font-bold'
                                                 : 'text-slate-600 hover:bg-slate-50'
                                         }`}
                                         title={opt.label}
                                     >
-                                        <span className="truncate pr-2">{opt.label}</span>
-                                        {isSelected && <Check size={13} className="text-indigo-600 shrink-0" />}
+                                        <span
+                                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                                                isSelected
+                                                    ? 'bg-indigo-600 border-indigo-600 text-white'
+                                                    : 'bg-white border-slate-300 group-hover:border-indigo-400'
+                                            }`}
+                                        >
+                                            {isSelected && <Check size={11} strokeWidth={3} />}
+                                        </span>
+                                        <span className="truncate flex-1">{opt.label}</span>
                                     </button>
                                 );
                             })
@@ -256,16 +286,16 @@ const GlobalTADashboard = () => {
 
     // Filters
     const [filters, setFilters] = useState({
-        client: '',
-        department: '',
-        position: '',
-        pulledBy: '',
-        uploadedBy: '',
-        calledBy: '',
+        client: [],
+        department: [],
+        position: [],
+        pulledBy: [],
+        uploadedBy: [],
+        calledBy: [],
         startDate: '',
         endDate: '',
         phase: 'all',
-        requisitionId: ''
+        requisitionId: []
     });
 
     const hasGlobalAnalyticsAccess = user?.roles?.includes('Admin')
@@ -279,7 +309,16 @@ const GlobalTADashboard = () => {
             setLoading(true);
             const params = new URLSearchParams();
             Object.keys(filters).forEach(key => {
-                if (filters[key]) params.append(key, filters[key]);
+                const val = filters[key];
+                if (Array.isArray(val)) {
+                    val.forEach(item => {
+                        if (item !== undefined && item !== null && String(item).trim() !== '') {
+                            params.append(key, item);
+                        }
+                    });
+                } else if (val) {
+                    params.append(key, val);
+                }
             });
 
             const response = await api.get(`/ta/analytics/global?${params.toString()}`);
@@ -306,16 +345,16 @@ const GlobalTADashboard = () => {
 
     const resetFilters = () => {
         setFilters({
-            client: '',
-            department: '',
-            position: '',
-            pulledBy: '',
-            uploadedBy: '',
-            calledBy: '',
+            client: [],
+            department: [],
+            position: [],
+            pulledBy: [],
+            uploadedBy: [],
+            calledBy: [],
             startDate: '',
             endDate: '',
             phase: 'all',
-            requisitionId: ''
+            requisitionId: []
         });
     };
 

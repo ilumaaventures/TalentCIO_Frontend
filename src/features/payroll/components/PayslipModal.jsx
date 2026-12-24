@@ -260,36 +260,45 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     earningsList = slip.earningsLineItems.map(item => ({
       id: item.id || item.name,
       name: item.name,
-      rate: Number(item.rate || item.amount) || 0,
-      monthly: Number(item.monthly || item.amount) || 0,
+      rate: (item.rate !== undefined && item.rate !== null) ? (Number(item.rate) || 0) : (Number(item.amount) || 0),
+      monthly: (item.monthly !== undefined && item.monthly !== null) ? (Number(item.monthly) || 0) : (Number(item.amount) || 0),
       arrear: item.arrear || item.details || '-',
-      total: Number(item.total || item.amount) || 0,
+      total: (item.total !== undefined && item.total !== null)
+        ? (Number(item.total) || 0)
+        : ((item.monthly !== undefined && item.monthly !== null) ? (Number(item.monthly) || 0) : (Number(item.amount) || 0)),
       isHeader: !!item.isHeader,
       rightLabel: item.rightLabel || ''
     }));
   } else if (slip.earnings && typeof slip.earnings === 'object' && !comps) {
     const e = slip.earnings;
+    const me = slip.masterEarnings || {};
+    const meMap = me.earningsMap || {};
+    const rateOf = (id, fallbackVal, aliasVal) => {
+      const candidate = meMap[id] ?? me[id] ?? aliasVal;
+      return (candidate !== undefined && candidate !== null) ? (Number(candidate) || 0) : (Number(fallbackVal) || 0);
+    };
     const ltaComp = effectiveSalaryComponents.find(isLtaCompDef);
-    if (e.basic > 0) earningsList.push({ id: 'basic', name: 'Basic Salary', rate: e.basic, monthly: e.basic, arrear: '-', total: e.basic });
-    if (e.hra > 0) earningsList.push({ id: 'hra', name: 'House Rent Allowance (HRA)', rate: e.hra, monthly: e.hra, arrear: '-', total: e.hra });
-    if (e.specialAllowance > 0) earningsList.push({ id: 'special', name: 'Special Allowance', rate: e.specialAllowance, monthly: e.specialAllowance, arrear: '-', total: e.specialAllowance });
-    if (e.flexiAmount > 0) earningsList.push({ id: 'flexi', name: 'Flexi Allowance', rate: e.flexiAmount, monthly: e.flexiAmount, arrear: '-', total: e.flexiAmount });
-    if (e.broadband > 0) earningsList.push({ id: 'broadband', name: 'Broadband Allowance', rate: e.broadband, monthly: e.broadband, arrear: '-', total: e.broadband });
-    if (e.petrol > 0) earningsList.push({ id: 'petrol', name: 'Petrol / Fuel Allowance', rate: e.petrol, monthly: e.petrol, arrear: '-', total: e.petrol });
-    if (e.lta > 0 && (!ltaComp || ltaComp.type !== 'deduction')) earningsList.push({ id: 'lta', name: ltaComp?.name || 'Leave Travel Allowance (LTA)', rate: e.lta, monthly: e.lta, arrear: '-', total: e.lta });
-    if (e.conveyance > 0) earningsList.push({ id: 'conveyance', name: 'Conveyance Allowance', rate: e.conveyance, monthly: e.conveyance, arrear: '-', total: e.conveyance });
-    if (e.medicalAllowance > 0) earningsList.push({ id: 'medical', name: 'Medical Allowance', rate: e.medicalAllowance, monthly: e.medicalAllowance, arrear: '-', total: e.medicalAllowance });
-    if (e.allowances > 0) earningsList.push({ id: 'allowances', name: 'Special / Flexi Allowance', rate: e.allowances, monthly: e.allowances, arrear: '-', total: e.allowances });
-    if (e.overtime > 0) earningsList.push({ id: 'overtime', name: 'Overtime Pay', rate: e.overtime, monthly: e.overtime, arrear: '-', total: e.overtime });
-    if (e.bonus > 0) earningsList.push({ id: 'bonus', name: 'Performance Bonus', rate: e.bonus, monthly: e.bonus, arrear: '-', total: e.bonus });
-    if (e.incentives > 0) earningsList.push({ id: 'incentives', name: 'Incentives / Commission', rate: e.incentives, monthly: e.incentives, arrear: '-', total: e.incentives });
-    if (e.reimbursements > 0) earningsList.push({ id: 'reimbursements', name: 'Tax-Free Reimbursements', rate: e.reimbursements, monthly: e.reimbursements, arrear: '-', total: e.reimbursements });
+    if (e.basic > 0 || rateOf('basic', 0) > 0) earningsList.push({ id: 'basic', name: 'Basic Salary', rate: rateOf('basic', e.basic), monthly: e.basic || 0, arrear: '-', total: e.basic || 0 });
+    if (e.hra > 0 || rateOf('hra', 0) > 0) earningsList.push({ id: 'hra', name: 'House Rent Allowance (HRA)', rate: rateOf('hra', e.hra), monthly: e.hra || 0, arrear: '-', total: e.hra || 0 });
+    if (e.specialAllowance > 0 || rateOf('special', 0, me.specialAllowance) > 0) earningsList.push({ id: 'special', name: 'Special Allowance', rate: rateOf('special', e.specialAllowance, me.specialAllowance), monthly: e.specialAllowance || 0, arrear: '-', total: e.specialAllowance || 0 });
+    if (e.flexiAmount > 0 || rateOf('flexi', 0, me.flexiAmount ?? me.flexi) > 0) earningsList.push({ id: 'flexi', name: 'Flexi Allowance', rate: rateOf('flexi', e.flexiAmount, me.flexiAmount ?? me.flexi), monthly: e.flexiAmount || 0, arrear: '-', total: e.flexiAmount || 0 });
+    if (e.broadband > 0 || rateOf('broadband', 0) > 0) earningsList.push({ id: 'broadband', name: 'Broadband Allowance', rate: rateOf('broadband', e.broadband), monthly: e.broadband || 0, arrear: '-', total: e.broadband || 0 });
+    if (e.petrol > 0 || rateOf('petrol', 0) > 0) earningsList.push({ id: 'petrol', name: 'Petrol / Fuel Allowance', rate: rateOf('petrol', e.petrol), monthly: e.petrol || 0, arrear: '-', total: e.petrol || 0 });
+    if ((e.lta > 0 || rateOf('lta', 0) > 0) && (!ltaComp || ltaComp.type !== 'deduction')) earningsList.push({ id: 'lta', name: ltaComp?.name || 'Leave Travel Allowance (LTA)', rate: rateOf('lta', e.lta), monthly: e.lta || 0, arrear: '-', total: e.lta || 0 });
+    if (e.conveyance > 0 || rateOf('conveyance', 0) > 0) earningsList.push({ id: 'conveyance', name: 'Conveyance Allowance', rate: rateOf('conveyance', e.conveyance), monthly: e.conveyance || 0, arrear: '-', total: e.conveyance || 0 });
+    if (e.medicalAllowance > 0 || rateOf('medical', 0, me.medicalAllowance) > 0) earningsList.push({ id: 'medical', name: 'Medical Allowance', rate: rateOf('medical', e.medicalAllowance, me.medicalAllowance), monthly: e.medicalAllowance || 0, arrear: '-', total: e.medicalAllowance || 0 });
+    if (e.allowances > 0) earningsList.push({ id: 'allowances', name: 'Special / Flexi Allowance', rate: rateOf('allowances', e.allowances), monthly: e.allowances, arrear: '-', total: e.allowances });
+    if (e.overtime > 0) earningsList.push({ id: 'overtime', name: 'Overtime Pay', rate: 0, monthly: e.overtime, arrear: '-', total: e.overtime });
+    if (e.bonus > 0) earningsList.push({ id: 'bonus', name: 'Performance Bonus', rate: 0, monthly: e.bonus, arrear: '-', total: e.bonus });
+    if (e.incentives > 0) earningsList.push({ id: 'incentives', name: 'Incentives / Commission', rate: 0, monthly: e.incentives, arrear: '-', total: e.incentives });
+    if (e.reimbursements > 0) earningsList.push({ id: 'reimbursements', name: 'Tax-Free Reimbursements', rate: 0, monthly: e.reimbursements, arrear: '-', total: e.reimbursements });
     if (e.earningsMap && typeof e.earningsMap === 'object') {
       const standardEarnKeys = new Set(['basic', 'hra', 'special', 'specialAllowance', 'flexi', 'flexiAmount', 'broadband', 'petrol', 'lta', 'conveyance', 'medical', 'medicalAllowance', 'overtime']);
       Object.entries(e.earningsMap).forEach(([key, val]) => {
         const amt = Number(val) || 0;
-        if (amt > 0 && !standardEarnKeys.has(key) && !earningsList.some(item => item.id === key)) {
-          earningsList.push({ id: key, name: formatCompLabel(key), rate: amt, monthly: amt, arrear: '-', total: amt });
+        const rateAmt = rateOf(key, amt);
+        if ((amt > 0 || rateAmt > 0) && !standardEarnKeys.has(key) && !earningsList.some(item => item.id === key)) {
+          earningsList.push({ id: key, name: formatCompLabel(key), rate: rateAmt, monthly: amt, arrear: '-', total: amt });
         }
       });
     }
@@ -329,27 +338,32 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
       .filter(c => c.type === 'earning' || !c.type)
       .forEach(c => {
         let amount = 0;
+        let masterRate = 0;
         if (c.id === 'basic') {
-          amount = comps?.basic || Number(rawBreakup.basic) || Number(rawBreakup.basicMaster) || 0;
+          masterRate = Number(rawBreakup.basic || rawBreakup.basicMaster || 0) || (comps?.basic || 0);
+          amount = comps?.basic !== undefined ? comps.basic : masterRate;
         } else if (c.id === 'hra') {
-          amount = comps?.hra || Number(rawBreakup.hra) || Number(rawBreakup.hraMaster) || 0;
+          masterRate = Number(rawBreakup.hra || rawBreakup.hraMaster || 0) || (comps?.hra || 0);
+          amount = comps?.hra !== undefined ? comps.hra : masterRate;
         } else if (c.id === 'flexi' || c.id === 'special') {
-          amount = comps?.flexi || Number(rawBreakup.flexi) || (Number(rawBreakup.specialAllowance) > 0 ? Number(rawBreakup.specialAllowance) : 0);
+          masterRate = Number(rawBreakup.flexi || rawBreakup.specialAllowance || 0) || (comps?.flexi || 0);
+          amount = comps?.flexi !== undefined ? comps.flexi : masterRate;
         } else {
           const val = rawBreakup[c.id] !== undefined
             ? rawBreakup[c.id]
             : (rawBreakup[c.name] !== undefined ? rawBreakup[c.name] : (rawBreakup[c.id + 'Allowance'] !== undefined ? rawBreakup[c.id + 'Allowance'] : 0));
-          amount = Number(val) || 0;
-          if (comps?.scale && comps.scale < 0.95 && amount > 0) {
+          masterRate = Number(val) || 0;
+          amount = masterRate;
+          if (comps?.scale !== undefined && comps.scale < 0.95 && amount > 0) {
             amount = Math.round(amount * comps.scale * 100) / 100;
           }
         }
 
-        if (amount > 0) {
+        if (amount > 0 || masterRate > 0) {
           earningsList.push({
             id: c.id,
             name: c.name || (c.id === 'flexi' ? 'Flexi Allowance' : c.id),
-            rate: amount,
+            rate: masterRate > 0 ? masterRate : amount,
             monthly: amount,
             arrear: '-',
             total: amount
@@ -371,8 +385,9 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
     flexiBenefitsList = slip.flexiBenefitsLineItems.map(fb => ({
       id: fb.id || fb.name,
       name: fb.name,
+      rate: (fb.rate !== undefined && fb.rate !== null) ? (Number(fb.rate) || 0) : (Number(fb.amount) || 0),
       amount: Number(fb.amount) || 0
-    })).filter(fb => fb.amount > 0);
+    })).filter(fb => fb.amount > 0 || fb.rate > 0);
   } else {
     const scaleFactor = (comps?.scale && comps.scale < 0.95) ? comps.scale : 1;
     effectiveSalaryComponents
@@ -380,11 +395,18 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
       .forEach(c => {
         if (isLtaCompDef(c) && rawBreakup.ltaEnabled === false) return;
         let amt = Number(slip.deductions?.deductionsMap?.[c.id] ?? slip.deductions?.[c.id]) || 0;
+        let rawMasterAmt = Number(slip.masterDeductions?.deductionsMap?.[c.id] ?? slip.masterDeductions?.[c.id] ?? rawBreakup[c.id]) || 0;
         if (amt <= 0 && isLtaCompDef(c)) {
           amt = Number(slip.deductions?.deductionsMap?.lta ?? slip.deductions?.lta ?? slip.earnings?.lta ?? slip.lta) || 0;
         }
+        if (rawMasterAmt <= 0 && isLtaCompDef(c)) {
+          rawMasterAmt = Number(slip.masterDeductions?.deductionsMap?.lta ?? slip.masterDeductions?.lta ?? rawBreakup.lta) || 0;
+        }
         if (amt <= 0 && isInsCompDef(c)) {
           amt = employerInsuranceVal;
+        }
+        if (rawMasterAmt <= 0 && isInsCompDef(c)) {
+          rawMasterAmt = Number(slip.masterEmployerContributions?.insuranceEmployer ?? rawBreakup.insuranceAmount ?? employerInsuranceVal) || 0;
         }
         if (amt <= 0 && rawBreakup[c.id] !== undefined) {
           amt = Math.round((Number(rawBreakup[c.id]) || 0) * scaleFactor * 100) / 100;
@@ -392,13 +414,15 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
         if (amt <= 0 && isLtaCompDef(c) && rawBreakup.lta !== undefined) {
           amt = Math.round((Number(rawBreakup.lta) || 0) * scaleFactor * 100) / 100;
         }
-        if (amt > 0 && !flexiBenefitsList.some(f => f.id === c.id)) {
-          flexiBenefitsList.push({ id: c.id, name: c.name || formatCompLabel(c.id), amount: amt });
+        const rateAmt = rawMasterAmt > 0 ? rawMasterAmt : amt;
+        if ((amt > 0 || rateAmt > 0) && !flexiBenefitsList.some(f => f.id === c.id)) {
+          flexiBenefitsList.push({ id: c.id, name: c.name || formatCompLabel(c.id), rate: rateAmt, amount: amt });
         }
       });
 
     if (employerInsuranceVal > 0 && !flexiBenefitsList.some(f => isInsCompDef(f))) {
-      flexiBenefitsList.push({ id: 'insurance', name: 'Insurance', amount: employerInsuranceVal });
+      const insMaster = Number(slip.masterEmployerContributions?.insuranceEmployer ?? rawBreakup.insuranceAmount ?? employerInsuranceVal) || employerInsuranceVal;
+      flexiBenefitsList.push({ id: 'insurance', name: 'Insurance', rate: insMaster, amount: employerInsuranceVal });
     }
   }
 
@@ -408,7 +432,7 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
       earningsList.push({
         id: fb.id,
         name: `${fb.name} (Flexi Benefit)`,
-        rate: fb.amount,
+        rate: (fb.rate !== undefined && fb.rate !== null) ? fb.rate : fb.amount,
         monthly: fb.amount,
         arrear: '-',
         total: fb.amount,
@@ -498,7 +522,7 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
       String(d.name || '').toLowerCase() === fbLabel ||
       String(d.name || '').toLowerCase() === `${fbLabel} (from flexi)`
     );
-    if (!alreadyExists) {
+    if (fb.amount > 0 && !alreadyExists) {
       deductionsList.push({
         id: `flexi-ded-${fb.id}`,
         name: `${fb.name} (From Flexi)`,
@@ -509,41 +533,67 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
   });
 
   // Retirals rows (paired under RETIRALS / Retirals Benefit so CTC and Net Take-Home match exact PDF layout)
+  const masterEc = slip.masterEmployerContributions || {};
+  const ecLineItems = Array.isArray(slip.employerContributionsLineItems) ? slip.employerContributionsLineItems : [];
+  const resolveRetiralRate = (id, ecKey, fallbackVal) => {
+    const lineItem = ecLineItems.find(item => item.id === id);
+    if (lineItem && lineItem.rate !== undefined && lineItem.rate !== null) return Number(lineItem.rate) || 0;
+    if (masterEc[ecKey] !== undefined && masterEc[ecKey] !== null) return Number(masterEc[ecKey]) || 0;
+    return Number(fallbackVal) || 0;
+  };
+
   const retiralEarnings = [];
   const retiralDeductions = [];
-  if (employerPFVal > 0) {
-    retiralEarnings.push({ id: 'employerPF', name: 'Employer PF', rate: employerPFVal, monthly: employerPFVal, arrear: '-', total: employerPFVal });
+  const employerPFRate = isPfEnabled ? resolveRetiralRate('pfEmployer', 'pfEmployer', employerPFVal) : 0;
+  if (employerPFVal > 0 || employerPFRate > 0) {
+    retiralEarnings.push({ id: 'employerPF', name: 'Employer PF', rate: employerPFRate, monthly: employerPFVal, arrear: '-', total: employerPFVal });
     retiralDeductions.push({ name: 'Employer PF', amount: employerPFVal });
   }
-  if (employerLwfVal > 0) {
-    retiralEarnings.push({ id: 'employerLWF', name: 'Employer LWF', rate: employerLwfVal, monthly: employerLwfVal, arrear: '-', total: employerLwfVal });
+  const employerLwfRate = resolveRetiralRate('lwfEmployer', 'lwfEmployer', employerLwfVal);
+  if (employerLwfVal > 0 || employerLwfRate > 0) {
+    retiralEarnings.push({ id: 'employerLWF', name: 'Employer LWF', rate: employerLwfRate, monthly: employerLwfVal, arrear: '-', total: employerLwfVal });
     retiralDeductions.push({ name: 'Employer LWF', amount: employerLwfVal });
   }
-  if (employerGratuityVal > 0) {
-    retiralEarnings.push({ id: 'gratuity', name: 'Gratuity', rate: employerGratuityVal, monthly: employerGratuityVal, arrear: '-', total: employerGratuityVal });
+  const employerGratuityRate = resolveRetiralRate('gratuity', 'gratuity', employerGratuityVal);
+  if (employerGratuityVal > 0 || employerGratuityRate > 0) {
+    retiralEarnings.push({ id: 'gratuity', name: 'Gratuity', rate: employerGratuityRate, monthly: employerGratuityVal, arrear: '-', total: employerGratuityVal });
     retiralDeductions.push({ name: 'Gratuity', amount: employerGratuityVal });
   }
-  if (employerNpsVal > 0) {
-    retiralEarnings.push({ id: 'nps', name: 'Employer NPS', rate: employerNpsVal, monthly: employerNpsVal, arrear: '-', total: employerNpsVal });
+  const employerNpsRate = resolveRetiralRate('nps', 'nps', employerNpsVal);
+  if (employerNpsVal > 0 || employerNpsRate > 0) {
+    retiralEarnings.push({ id: 'nps', name: 'Employer NPS', rate: employerNpsRate, monthly: employerNpsVal, arrear: '-', total: employerNpsVal });
     retiralDeductions.push({ name: 'Employer NPS', amount: employerNpsVal });
   }
 
   const totalFlexiBenefits = flexiBenefitsList.reduce((acc, fb) => acc + (Number(fb.amount) || 0), 0);
+  const totalFlexiBenefitsRate = flexiBenefitsList.reduce((acc, fb) => acc + (Number(fb.rate !== undefined ? fb.rate : fb.amount) || 0), 0);
   const totalRetirals = retiralEarnings.reduce((acc, r) => acc + (Number(r.monthly) || 0), 0);
-  const employeeEarningsMonthly = Number(slip.grossSalary || slip.grossPay || slip.earnings?.totalEarnings) || earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.monthly) || 0), 0);
+  const totalRetiralsRate = retiralEarnings.reduce((acc, r) => acc + (Number(r.rate !== undefined ? r.rate : r.monthly) || 0), 0);
+  const tableEarningsMonthlySum = earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.monthly) || 0), 0);
+  const tableEarningsTotalSum = earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.total !== undefined ? curr.total : curr.monthly) || 0), 0);
+  const tableEarningsRateSum = earningsList.filter(e => !e.isHeader && !e.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.rate) || 0), 0);
+
+  const employeeEarningsMonthly = (slip.grossSalary !== undefined && slip.grossSalary !== null && slip.grossSalary !== '')
+    ? Number(slip.grossSalary)
+    : ((slip.earnings?.totalEarnings !== undefined && slip.earnings?.totalEarnings !== null)
+        ? Number(slip.earnings.totalEarnings)
+        : tableEarningsMonthlySum);
   const employeeDeductionsTotal = (slip.totalDeductions !== undefined && slip.totalDeductions !== null)
     ? Number(slip.totalDeductions)
     : ((slip.deductions?.totalDeductions !== undefined && slip.deductions?.totalDeductions !== null)
         ? Number(slip.deductions.totalDeductions)
         : deductionsList.filter(d => !d.isHeader && !d.isFlexiBenefit).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0));
 
-  const ctcEarningsTotal = Number(slip.monthlyCTC || slip.compensation?.ctcMonthly) || (employeeEarningsMonthly + totalRetirals + totalFlexiBenefits);
-  const totalDeductionsWithRetirals = employeeDeductionsTotal + totalRetirals + totalFlexiBenefits;
+  const computedRateTotal = Math.round((tableEarningsRateSum + totalRetiralsRate + totalFlexiBenefitsRate) * 100) / 100;
+  const ctcRateTotal = computedRateTotal > 0 ? computedRateTotal : Number(slip.monthlyCTC || slip.compensation?.ctcMonthly || 0);
+  const ctcMonthlyTotal = Math.round((tableEarningsMonthlySum + totalRetirals + totalFlexiBenefits) * 100) / 100;
+  const ctcGrandTotal = Math.round((tableEarningsTotalSum + totalRetirals + totalFlexiBenefits) * 100) / 100;
+  const totalDeductionsWithRetirals = Math.round((employeeDeductionsTotal + totalRetirals + totalFlexiBenefits) * 100) / 100;
   const totalEarningsMonthly = employeeEarningsMonthly;
   const totalDeductions = totalDeductionsWithRetirals;
-  const netTakeHome = (slip.netSalary !== undefined && slip.netSalary !== null && Number(slip.netSalary) > 0)
+  const netTakeHome = (slip.netSalary !== undefined && slip.netSalary !== null && slip.netSalary !== '')
     ? Number(slip.netSalary)
-    : Math.max(0, ctcEarningsTotal - totalDeductionsWithRetirals);
+    : Math.max(0, ctcMonthlyTotal - totalDeductionsWithRetirals);
 
   // 7. Dynamic Financial Year Calculation for Tax Worksheet
   const periodParts = payPeriod.split(' ');
@@ -832,7 +882,7 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
                     <div className="col-span-1 border-r border-black text-right px-1">{earn ? fmtVal(earn.rate) : ''}</div>
                     <div className="col-span-1 border-r border-black text-right px-1">{earn ? fmtVal(earn.monthly) : ''}</div>
                     <div className="col-span-1 border-r border-black text-center">{earn?.arrear || ''}</div>
-                    <div className="col-span-2 border-r border-black text-right px-1.5 font-semibold">{earn ? fmtVal(earn.total || earn.monthly) : ''}</div>
+                    <div className="col-span-2 border-r border-black text-right px-1.5 font-semibold">{earn ? fmtVal(earn.total !== undefined ? earn.total : earn.monthly) : ''}</div>
 
                     {/* Deductions Cells */}
                     <div className="col-span-3 border-r border-black text-left px-1.5 font-medium">{ded?.name || ''}</div>
@@ -869,10 +919,10 @@ export const PayslipModal = ({ viewingPayslip, setViewingPayslip, profile, getPa
             {/* CTC / Total Deduction Row */}
             <div className="grid grid-cols-12 border-b border-black font-bold py-0.5 bg-gray-50 items-center">
               <div className="col-span-2 border-r border-black text-left px-1.5">CTC</div>
-              <div className="col-span-1 border-r border-black text-right px-1">{fmtVal(ctcEarningsTotal)}</div>
-              <div className="col-span-1 border-r border-black text-right px-1">{fmtVal(ctcEarningsTotal)}</div>
+              <div className="col-span-1 border-r border-black text-right px-1">{fmtVal(ctcRateTotal)}</div>
+              <div className="col-span-1 border-r border-black text-right px-1">{fmtVal(ctcMonthlyTotal)}</div>
               <div className="col-span-1 border-r border-black text-center">-</div>
-              <div className="col-span-2 border-r border-black text-right px-1.5 font-black">{fmtVal(ctcEarningsTotal)}</div>
+              <div className="col-span-2 border-r border-black text-right px-1.5 font-black">{fmtVal(ctcGrandTotal)}</div>
               <div className="col-span-3 border-r border-black text-left px-1.5">Total Deduction</div>
               <div className="col-span-2 text-right px-1.5 font-black">{fmtVal(totalDeductions)}</div>
             </div>
