@@ -4,7 +4,7 @@ import axios from 'axios';
 import toast, { Toaster } from 'react-hot-toast';
 import { LogIn, Eye, EyeOff, Lock, User, KeyRound } from 'lucide-react';
 
-axios.defaults.withCredentials = true;
+const portalApi = axios.create({ withCredentials: true });
 
 const resolveApiUrl = (rawUrl) => {
   if (!rawUrl || typeof window === 'undefined') return rawUrl;
@@ -61,8 +61,11 @@ const PreOnboardingLogin = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await axios.post(`${API_URL}/login`, credentials, { headers: getHeaders() });
-      const { isPasswordChanged, employee } = res.data;
+      const res = await portalApi.post(`${API_URL}/login`, credentials, { headers: getHeaders() });
+      const { isPasswordChanged, employee, token } = res.data;
+      if (token) {
+        localStorage.setItem('onboardingToken', token);
+      }
 
       if (!isPasswordChanged) {
         setStep('changePassword');
@@ -94,7 +97,7 @@ const PreOnboardingLogin = () => {
     }
     setLoading(true);
     try {
-      const res = await axios.post(`${API_URL}/request-regeneration`, {
+      const res = await portalApi.post(`${API_URL}/request-regeneration`, {
         tempEmployeeId: credentials.tempEmployeeId,
         email: credentials.tempEmployeeId.includes('@') ? credentials.tempEmployeeId : undefined,
         reason: regenReason
@@ -121,7 +124,10 @@ const PreOnboardingLogin = () => {
     }
     setLoading(true);
     try {
-      await axios.post(`${API_URL}/change-password`, { newPassword }, { headers: getHeaders() });
+      const res = await portalApi.post(`${API_URL}/change-password`, { newPassword }, { headers: getHeaders() });
+      if (res.data?.token) {
+        localStorage.setItem('onboardingToken', res.data.token);
+      }
       const empData = JSON.parse(localStorage.getItem('onboardingEmployee') || '{}');
       localStorage.setItem('onboardingEmployee', JSON.stringify(empData));
       toast.success('Password changed successfully!', { duration: 2000 });
