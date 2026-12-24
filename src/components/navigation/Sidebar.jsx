@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { getBinSummary } from '@/features/recycle-bin/api/bin';
+import { canAccessRecruitment } from '@/config/accessPolicies';
 import {
   Activity,
   ArrowLeft,
@@ -231,6 +232,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     || user?.permissions?.includes('ta.config.edit')
     || user?.isTAParticipant
     || canViewTAAnalytics
+    || canAccessRecruitment(user)
   );
   const canViewTAConfig = isAdmin
     || user?.permissions?.includes('ta.manage')
@@ -569,7 +571,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                         <Icon size={18} />
                         <span>{item.label}</span>
                       </Link>
-                      {item.id === 'clients' && (canAccessTA || Boolean(user)) && (
+                      {item.id === 'clients' && canAccessRecruitment(user) && (
                         <Link
                           to="/recruitment"
                           className={getSidebarLinkClass(isRecruitmentActive)}

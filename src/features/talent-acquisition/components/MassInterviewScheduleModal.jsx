@@ -123,10 +123,8 @@ const MassInterviewScheduleModal = ({
                     : (interviewersRes.data?.data || []);
                 const tmpls = tmplRes.data?.data || (Array.isArray(tmplRes.data) ? tmplRes.data : []);
                 const senderData = senderRes.data || {};
-                const nextSenderOptions = [
-                    senderData.platformOption,
-                    ...((senderData.accounts || []).filter((a) => a.ready))
-                ].filter(Boolean);
+                const readyAccounts = (senderData.accounts || []).filter((a) => a.ready);
+                const nextSenderOptions = (readyAccounts.length > 0 ? readyAccounts : [senderData.platformOption]).filter(Boolean);
 
                 if (active) {
                     setInterviewers(loadedInterviewers.filter((u) => u.isActive !== false));
