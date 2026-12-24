@@ -136,7 +136,7 @@ export const exportBulkSalaryToExcel = async ({
         pt: row.ptEnabled ? `Active (₹${c.professionalTax || 0})` : 'Exempt',
         gratuity: row.gratuityEnabled ? (row.includeGratuityInCTC ? 'Active (In CTC)' : 'Active') : 'Disabled',
         lwf: row.lwfEnabled ? 'Active' : 'Disabled',
-        tds: row.tdsEnabled ? 'Active' : 'Disabled',
+        tds: row.tdsEnabled ? (c.tds > 0 ? `Active (₹${c.tds})` : 'Exempt (₹0)') : 'Disabled',
         ltaStatutory: row.ltaEnabled ? 'Eligible' : 'Exempt',
         deductions: c.totalDeductions || 0,
         takeHome: c.netTakeHome || 0

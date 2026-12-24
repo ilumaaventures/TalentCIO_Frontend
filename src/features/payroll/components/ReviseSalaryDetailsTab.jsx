@@ -2463,7 +2463,7 @@ const ReviseSalaryDetailsTab = () => {
                     case 'pt': r.push(cleanStr(row.ptEnabled ? `Yes (₹${c.professionalTax || 0})` : 'No')); break;
                     case 'gratuity': r.push(cleanStr(row.gratuityEnabled ? (row.includeGratuityInCTC ? 'Yes (In CTC)' : 'Yes') : 'No')); break;
                     case 'lwf': r.push(cleanStr(row.lwfEnabled ? 'Yes' : 'No')); break;
-                    case 'tds': r.push(cleanStr(row.tdsEnabled ? 'Yes' : 'No')); break;
+                    case 'tds': r.push(cleanStr(row.tdsEnabled ? (c.tds > 0 ? `Yes (₹${c.tds})` : 'Yes (Exempt ₹0)') : 'No')); break;
                     case 'ltaStatutory': r.push(cleanStr(row.ltaEnabled ? 'Yes' : 'No')); break;
                     case 'deductions': r.push(c.totalDeductions || 0); break;
                     case 'takeHome': r.push(c.netTakeHome || 0); break;
@@ -2546,6 +2546,15 @@ const ReviseSalaryDetailsTab = () => {
             hra: String(c.hraMaster || 0),
             specialAllowance: String(c.specialAllowance || 0),
             monthlyGross: String(c.grossMaster || 0),
+            pfEmployer: String(c.pfEmployer || 0),
+            pfEmployee: String(c.pfEmployee || 0),
+            esiEmployer: String(c.esiEmployer || 0),
+            esiEmployee: String(c.esiEmployee || 0),
+            professionalTax: String(c.professionalTax || 0),
+            lwfEmployer: String(c.lwfEmployer || 0),
+            lwfEmployee: String(c.lwfEmployee || 0),
+            gratuity: String(c.gratuity || 0),
+            tds: String(c.tds || 0),
             netTakeHome: String(c.netTakeHome || 0)
         };
     }, [payrollConfig]);
@@ -3509,9 +3518,17 @@ const ReviseSalaryDetailsTab = () => {
                                 />
                                 <span>TDS</span>
                             </label>
-                            <span className={`text-[9px] font-medium block ${row.tdsEnabled ? 'text-blue-700 font-semibold' : 'text-slate-400'}`}>
-                                {row.tdsEnabled ? 'Deduction On' : 'Disabled'}
-                            </span>
+                            {row.tdsEnabled ? (
+                                c.tds > 0 ? (
+                                    <div className="text-[9px] font-mono tabular-nums text-rose-700 font-semibold whitespace-nowrap">
+                                        ₹{Math.round(c.tds).toLocaleString('en-IN')}/mo
+                                    </div>
+                                ) : (
+                                    <span className="text-[9px] text-emerald-700 block font-semibold">Exempt (₹0)</span>
+                                )
+                            ) : (
+                                <span className="text-[9px] text-slate-400 block font-medium">Disabled (₹0)</span>
+                            )}
                         </div>
                     </td>
                 );
@@ -5784,28 +5801,47 @@ const ReviseSalaryDetailsTab = () => {
                                     </div>
                                 ))}
 
-                                {payrollConfig?.salaryComponents?.filter(c => !['basic', 'hra', 'special'].includes(c.id)).map(c => {
-                                    const cleanId = c.id.replace(/([A-Z])/g, '_$1').toLowerCase();
-                                    const tag = `{${cleanId}}`;
-                                    return (
+                                {(() => {
+                                    const seenTags = new Set(BASE_PLACEHOLDERS.map(p => p.tag));
+                                    const items = [];
+                                    (payrollConfig?.salaryComponents || [])
+                                        .filter(c => !['basic', 'hra', 'special'].includes(c.id))
+                                        .forEach(c => {
+                                            const isCustomTimestamp = /^custom_\d+$/i.test(c.id || '');
+                                            const cleanId = isCustomTimestamp && c.name
+                                                ? c.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+                                                : String(c.id || '').replace(/([A-Z])/g, '_$1').toLowerCase();
+                                            if (!cleanId) return;
+                                            const monthlyTag = `{${cleanId}}`;
+                                            const annualTag = `{${cleanId}_annual}`;
+                                            if (!seenTags.has(monthlyTag)) {
+                                                seenTags.add(monthlyTag);
+                                                items.push({ tag: monthlyTag, desc: `${c.name} (Monthly)` });
+                                            }
+                                            if (!seenTags.has(annualTag)) {
+                                                seenTags.add(annualTag);
+                                                items.push({ tag: annualTag, desc: `${c.name} (Annual)` });
+                                            }
+                                        });
+                                    return items.map(item => (
                                         <div
-                                            key={tag}
-                                            onClick={() => handleCopyTag(tag)}
+                                            key={item.tag}
+                                            onClick={() => handleCopyTag(item.tag)}
                                             className="p-3 bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-xl cursor-pointer transition-all flex items-center justify-between group"
                                             title="Click to copy"
                                         >
                                             <div className="min-w-0 pr-2">
                                                 <div className="font-mono text-xs font-bold text-slate-900 group-hover:text-blue-700 truncate">
-                                                    {tag}
+                                                    {item.tag}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                                                    {c.name} (Monthly)
+                                                    {item.desc}
                                                 </div>
                                             </div>
                                             <Copy size={13} className="text-slate-400 group-hover:text-blue-600 shrink-0" />
                                         </div>
-                                    );
-                                })}
+                                    ));
+                                })()}
                             </div>
                         </div>
 

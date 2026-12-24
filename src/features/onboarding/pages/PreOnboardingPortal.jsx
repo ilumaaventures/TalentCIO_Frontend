@@ -2,9 +2,24 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast, { Toaster } from 'react-hot-toast';
-import { CheckCircle, Clock, Upload, ChevronRight, ChevronLeft, LogOut, FileText, AlertTriangle, User, Phone, Building, CreditCard, FileSignature, Loader, Eye, Plus, X, Camera, ZapOff, MapPin, RotateCcw, Calendar, AlertCircle } from 'lucide-react';
+import { CheckCircle, Clock, Upload, ChevronRight, ChevronLeft, LogOut, FileText, AlertTriangle, User, Phone, Building, CreditCard, FileSignature, Loader, Eye, Plus, X, Camera, ZapOff, MapPin, RotateCcw, Calendar, AlertCircle, Download } from 'lucide-react';
+import { loadDocxRenderAsync } from '@/lib/dynamicLibs';
 
-axios.defaults.withCredentials = true;
+const portalApi = axios.create({ withCredentials: true });
+const externalAxios = axios.create({ withCredentials: false });
+
+const triggerBlobDownload = (data, filename, mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') => {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+};
 
 const resolveApiUrl = (rawUrl) => {
   if (!rawUrl || typeof window === 'undefined') return rawUrl;
@@ -51,6 +66,9 @@ const PreOnboardingPortal = () => {
   const [showExtensionModal, setShowExtensionModal] = useState(false);
   const [extensionRequest, setExtensionRequest] = useState({ reason: '', requestedDays: 7 });
   const [docPreview, setDocPreview] = useState({}); // { docId: { file, previewUrl } }
+  const [viewerModal, setViewerModal] = useState(null); // { title, blob, downloadName, mimeType }
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const viewerDocxRef = useRef(null);
 
   // Live Photo Capture Modal state
   const [livePhotoModal, setLivePhotoModal] = useState(null); // { docId, docLabel } or null
@@ -212,12 +230,19 @@ const PreOnboardingPortal = () => {
 
   const getHeaders = useCallback(() => {
     const headers = {};
+    const token = localStorage.getItem('onboardingToken');
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
     const hostname = window.location.hostname;
     const urlParams = new URLSearchParams(window.location.search);
     let tenant = urlParams.get('tenant');
     const parts = hostname.split('.');
     if (!tenant && hostname.endsWith('localhost') && parts.length > 1 && parts[0] !== 'localhost') {
       tenant = parts[0];
+    } else if (!tenant && parts.length > 2) {
+      const cloudProviders = ['render.com', 'onrender.com', 'vercel.app', 'herokuapp.com'];
+      if (!cloudProviders.some(p => hostname.endsWith(p))) tenant = parts[0];
     }
     if (tenant && !['telentcio', 'telentcio-demo', 'talentcio'].includes(tenant.toLowerCase())) {
       headers['x-tenant-id'] = tenant.toLowerCase();
@@ -227,7 +252,7 @@ const PreOnboardingPortal = () => {
 
   const fetchProfile = useCallback(async () => {
     try {
-      const res = await axios.get(`${API_URL}/my-profile`, { headers: getHeaders() });
+      const res = await portalApi.get(`${API_URL}/my-profile`, { headers: getHeaders() });
       setProfile(res.data);
       setPersonalDetails(res.data.personalDetails || {});
       setEmergencyContact(res.data.emergencyContact || {});
@@ -240,6 +265,7 @@ const PreOnboardingPortal = () => {
       if (err.response?.status === 401) {
         toast.error(err.response?.data?.message || 'Session expired');
         localStorage.removeItem('onboardingEmployee');
+        localStorage.removeItem('onboardingToken');
         navigate('/pre-onboarding/login');
       } else {
         toast.error('Failed to load profile');
@@ -251,11 +277,48 @@ const PreOnboardingPortal = () => {
 
   useEffect(() => { fetchProfile(); }, [fetchProfile]);
 
+  useEffect(() => {
+    let active = true;
+    let objectUrl = null;
+    if (viewerModal?.blob && viewerDocxRef.current) {
+      viewerDocxRef.current.innerHTML = '';
+      const mime = viewerModal.mimeType || viewerModal.blob.type || '';
+      if (mime === 'application/pdf') {
+        objectUrl = window.URL.createObjectURL(viewerModal.blob);
+        viewerDocxRef.current.innerHTML = `<iframe src="${objectUrl}" style="width:100%; height:70vh; border:none; border-radius:8px; background:#fff;"></iframe>`;
+      } else if (mime.startsWith('image/')) {
+        objectUrl = window.URL.createObjectURL(viewerModal.blob);
+        viewerDocxRef.current.innerHTML = `<img src="${objectUrl}" alt="Document preview" style="max-width:100%; max-height:70vh; object-fit:contain; border-radius:8px; margin:0 auto; display:block;" />`;
+      } else {
+        loadDocxRenderAsync()
+          .then((renderAsync) => {
+            if (!active || !viewerDocxRef.current) return undefined;
+            return renderAsync(viewerModal.blob, viewerDocxRef.current, null, {
+              className: 'docx-content',
+              inWrapper: false,
+              breakPages: false,
+              ignoreWidth: true,
+              ignoreHeight: true,
+              debug: false
+            });
+          })
+          .catch((err) => console.error('Portal docx preview error:', err));
+      }
+    }
+    return () => {
+      active = false;
+      if (objectUrl) window.URL.revokeObjectURL(objectUrl);
+    };
+  }, [viewerModal]);
+
   // Refresh token periodically (before 15 min expiry)
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
-        await axios.post(`${API_URL}/refresh-token`, {}, { headers: getHeaders() });
+        const res = await portalApi.post(`${API_URL}/refresh-token`, {}, { headers: getHeaders() });
+        if (res.data?.token) {
+          localStorage.setItem('onboardingToken', res.data.token);
+        }
       } catch { /* ignore */ }
     }, 12 * 60 * 1000); // every 12 min
     return () => clearInterval(interval);
@@ -301,12 +364,14 @@ const PreOnboardingPortal = () => {
           }
         }
       }
-      await axios.patch(`${API_URL}/my-profile/${sectionId}`, data, { headers: getHeaders() });
+      await portalApi.patch(`${API_URL}/my-profile/${sectionId}`, data, { headers: getHeaders() });
       setUnsavedChanges(false);
       if (!isAuto) toast.success('Saved!');
       if (data.isComplete || data.hasReadPolicies) fetchProfile();
     } catch (err) {
       if (err.response?.status === 401) {
+        localStorage.removeItem('onboardingEmployee');
+        localStorage.removeItem('onboardingToken');
         navigate('/pre-onboarding/login');
       } else if (!isAuto) {
         toast.error('Failed to save');
@@ -344,7 +409,7 @@ const PreOnboardingPortal = () => {
     }
     try {
       toast.loading('Uploading...', { id: `upload-${docId}` });
-      await axios.post(`${API_URL}/my-profile/upload/${docId}`, fd, {
+      await portalApi.post(`${API_URL}/my-profile/upload/${docId}`, fd, {
         headers: { ...getHeaders(), 'Content-Type': 'multipart/form-data' }
       });
       toast.dismiss(`upload-${docId}`);
@@ -541,7 +606,7 @@ const PreOnboardingPortal = () => {
 
   const handleAddDocSlot = async (type, label) => {
     try {
-      await axios.post(`${API_URL}/my-profile/add-document-slot`, { type, label }, { headers: getHeaders() });
+      await portalApi.post(`${API_URL}/my-profile/add-document-slot`, { type, label }, { headers: getHeaders() });
       toast.success('Additional slot added!');
       fetchProfile();
     } catch (err) {
@@ -551,7 +616,7 @@ const PreOnboardingPortal = () => {
 
   const handleDeleteDocSlot = async (docId) => {
     try {
-      await axios.delete(`${API_URL}/my-profile/delete-document-slot/${docId}`, { headers: getHeaders() });
+      await portalApi.delete(`${API_URL}/my-profile/delete-document-slot/${docId}`, { headers: getHeaders() });
       toast.success('Slot removed');
       fetchProfile();
     } catch (err) {
@@ -562,25 +627,40 @@ const PreOnboardingPortal = () => {
   const handleDownloadDynamicTemplate = async (templateId, name) => {
     try {
       toast.loading(`Preparing ${name}...`, { id: 'template-dl' });
-      const res = await axios.get(`${API_URL}/my-profile/download-template/${templateId}`, {
+      const res = await portalApi.get(`${API_URL}/my-profile/download-template/${templateId}`, {
         headers: getHeaders(),
         responseType: 'blob'
       });
-      const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = `${name.replace(/\s+/g, '_')}.docx`;
-      link.click();
-      window.URL.revokeObjectURL(blobUrl);
+      triggerBlobDownload(res.data, `${name.replace(/\s+/g, '_')}.docx`);
       toast.success('Downloaded!', { id: 'template-dl' });
     } catch {
       toast.error('Download failed', { id: 'template-dl' });
     }
   };
 
+  const handleViewPortalDocument = async ({ url, title, downloadName, external = false }) => {
+    try {
+      setViewerLoading(true);
+      setViewerModal({ title, blob: null, downloadName, mimeType: '' });
+      const res = await (external ? externalAxios : portalApi).get(url, {
+        headers: external ? undefined : getHeaders(),
+        responseType: 'blob'
+      });
+      const mime = res.data?.type || res.headers?.['content-type'] || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: mime });
+      setViewerModal({ title, blob, downloadName, mimeType: mime });
+    } catch (err) {
+      console.error('Portal document view error:', err);
+      toast.error('Unable to open document preview');
+      setViewerModal(null);
+    } finally {
+      setViewerLoading(false);
+    }
+  };
+
   const handleAcceptTemplate = async (templateId) => {
     try {
-      await axios.post(`${API_URL}/my-profile/templates/${templateId}/accept`, {}, { headers: getHeaders() });
+      await portalApi.post(`${API_URL}/my-profile/templates/${templateId}/accept`, {}, { headers: getHeaders() });
       toast.success('Document accepted!');
       fetchProfile();
     } catch {
@@ -609,7 +689,7 @@ const PreOnboardingPortal = () => {
     fd.append('document', file);
     try {
       toast.loading('Uploading...', { id: 'cheque' });
-      const res = await axios.post(`${API_URL}/my-profile/upload-cheque`, fd, {
+      const res = await portalApi.post(`${API_URL}/my-profile/upload-cheque`, fd, {
         headers: { ...getHeaders(), 'Content-Type': 'multipart/form-data' }
       });
       toast.dismiss('cheque');
@@ -624,7 +704,7 @@ const PreOnboardingPortal = () => {
 
   const handleAcceptPolicy = async (policyId) => {
     try {
-      await axios.post(`${API_URL}/my-profile/policies/${policyId}/accept`, {}, { headers: getHeaders() });
+      await portalApi.post(`${API_URL}/my-profile/policies/${policyId}/accept`, {}, { headers: getHeaders() });
       toast.success('Policy accepted');
       fetchProfile();
     } catch {
@@ -639,7 +719,7 @@ const PreOnboardingPortal = () => {
       if (visibleSteps[currentStep]?.id !== 'documents') {
         await handleSaveSection(visibleSteps[currentStep].id);
       }
-      await axios.post(`${API_URL}/my-profile/submit`, {}, { headers: getHeaders() });
+      await portalApi.post(`${API_URL}/my-profile/submit`, {}, { headers: getHeaders() });
       toast.success('Submitted successfully!');
       fetchProfile();
     } catch (err) {
@@ -664,10 +744,11 @@ const PreOnboardingPortal = () => {
   };
 
   const handleLogout = () => {
-    axios.post(`${API_URL}/logout`, {}, { headers: getHeaders() })
+    portalApi.post(`${API_URL}/logout`, {}, { headers: getHeaders() })
       .catch(() => {})
       .finally(() => {
         localStorage.removeItem('onboardingEmployee');
+        localStorage.removeItem('onboardingToken');
         navigate('/pre-onboarding/login');
       });
   };
@@ -677,7 +758,7 @@ const PreOnboardingPortal = () => {
     if (!extensionRequest.reason || !extensionRequest.requestedDays) return;
     try {
       setLoading(true);
-      await axios.post(`${API_URL}/my-profile/request-extension`, extensionRequest, { headers: getHeaders() });
+      await portalApi.post(`${API_URL}/my-profile/request-extension`, extensionRequest, { headers: getHeaders() });
       toast.success('Extension request submitted! HR will review it soon.');
       setShowExtensionModal(false);
       fetchProfile();
@@ -693,13 +774,8 @@ const PreOnboardingPortal = () => {
   const handleDownloadDocx = async () => {
     try {
       toast.loading(`Downloading offer letter...`, { id: 'docx' });
-      const res = await axios.get(`${API_URL}/my-offer-letter`, { headers: getHeaders(), responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `OfferLetter.docx`;
-      link.click();
-      window.URL.revokeObjectURL(url);
+      const res = await portalApi.get(`${API_URL}/my-offer-letter`, { headers: getHeaders(), responseType: 'blob' });
+      triggerBlobDownload(res.data, 'OfferLetter.docx');
       toast.dismiss('docx');
       toast.success('Downloaded!');
     } catch {
@@ -788,7 +864,7 @@ const PreOnboardingPortal = () => {
 
     try {
       setAccepting(true);
-      await axios.post(`${API_URL}/my-profile/accept-offer`, {
+      await portalApi.post(`${API_URL}/my-profile/accept-offer`, {
         eSignName: signName,
         eSignType,
         eSignValue: signValue
@@ -796,7 +872,7 @@ const PreOnboardingPortal = () => {
       toast.success('Offer Accepted and Signed!');
       setShowSignModal(false);
 
-      const res = await axios.get(`${API_URL}/my-profile`, { headers: getHeaders() });
+      const res = await portalApi.get(`${API_URL}/my-profile`, { headers: getHeaders() });
       setProfile(res.data);
 
       const updatedProgress = calculateProgress(res.data);
@@ -1102,19 +1178,37 @@ const PreOnboardingPortal = () => {
                 <h2 style={{ fontSize: '24px', color: '#0f172a', margin: '0 0 16px' }}>Welcome to Resource Gateway!</h2>
                 <p style={{ color: '#475569', fontSize: '15px', marginBottom: '32px' }}>Please review and accept your Offer Letter and associated documents to proceed.</p>
 
-                <div style={{ display: 'grid', gap: '12px', marginBottom: '32px', maxWidth: '500px', margin: '0 auto 32px' }}>
+                <div style={{ display: 'grid', gap: '12px', marginBottom: '32px', maxWidth: '560px', margin: '0 auto 32px' }}>
                   {/* Primary Offer Letter */}
                   {(reqDocsLabels.length === 0 || reqDocsLabels.includes('Offer Letter')) && (
-                    <button onClick={() => handleDownloadDocx('offer-letter')} style={{ width: '100%', padding: '14px', background: '#eff6ff', color: '#2563eb', border: '1px solid #3b82f6', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
-                      <FileText size={20} /> Download Offer Letter
-                    </button>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleViewPortalDocument({ url: `${API_URL}/my-offer-letter`, title: 'Offer Letter', downloadName: 'OfferLetter.docx' })}
+                        style={{ flex: 1, minWidth: '150px', padding: '14px', background: '#fff', color: '#2563eb', border: '1px solid #3b82f6', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}
+                      >
+                        <Eye size={18} /> View Offer Letter
+                      </button>
+                      <button type="button" onClick={handleDownloadDocx} style={{ flex: 1, minWidth: '150px', padding: '14px', background: '#eff6ff', color: '#2563eb', border: '1px solid #3b82f6', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                        <Download size={18} /> Download Offer Letter
+                      </button>
+                    </div>
                   )}
 
                   {/* Dynamic Templates (like demo) */}
                   {profile.dynamicTemplates?.filter(t => reqDocsLabels.includes(t.name)).map(temp => (
-                    <button key={temp._id} onClick={() => handleDownloadDynamicTemplate(temp._id, temp.name)} style={{ width: '100%', padding: '14px', background: '#f5f3ff', color: '#7c3aed', border: '1px solid #c4b5fd', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
-                      <FileText size={20} /> Download {temp.name}
-                    </button>
+                    <div key={temp._id} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleViewPortalDocument({ url: `${API_URL}/my-profile/download-template/${temp._id}`, title: temp.name, downloadName: `${temp.name.replace(/\s+/g, '_')}.docx` })}
+                        style={{ flex: 1, minWidth: '150px', padding: '14px', background: '#fff', color: '#7c3aed', border: '1px solid #c4b5fd', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}
+                      >
+                        <Eye size={18} /> View {temp.name}
+                      </button>
+                      <button type="button" onClick={() => handleDownloadDynamicTemplate(temp._id, temp.name)} style={{ flex: 1, minWidth: '150px', padding: '14px', background: '#f5f3ff', color: '#7c3aed', border: '1px solid #c4b5fd', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                        <Download size={18} /> Download {temp.name}
+                      </button>
+                    </div>
                   ))}
 
                   {/* Fallback if nothing requested, show mandatory text */}
@@ -1855,10 +1949,19 @@ const PreOnboardingPortal = () => {
                             <div style={{ fontSize: '15px', fontWeight: '600', color: '#1e293b' }}>{policy.name}</div>
                             <div style={{ fontSize: '12px', color: '#64748b' }}>{policy.isRequired ? 'Mandatory acknowledgment' : 'Optional review'}</div>
                           </div>
-                          <div style={{ display: 'flex', gap: '8px' }}>
-                            <a href={policy.url} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#3b82f6', textDecoration: 'none', fontSize: '13px', fontWeight: '600', background: '#fff' }}>
-                              View Policy ↗
-                            </a>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleViewPortalDocument({
+                                url: policy.url,
+                                title: policy.name,
+                                downloadName: `${policy.name.replace(/\s+/g, '_')}.pdf`,
+                                external: true
+                              })}
+                              style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#3b82f6', fontSize: '13px', fontWeight: '600', background: '#fff', cursor: 'pointer' }}
+                            >
+                              <Eye size={14} /> View Policy
+                            </button>
                             {!isAccepted && (
                               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '4px 12px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
                                 <input type="checkbox" style={{ width: '16px', height: '16px', accentColor: '#10b981' }} onChange={() => handleAcceptPolicy(policy._id)} />
@@ -1925,8 +2028,21 @@ const PreOnboardingPortal = () => {
                                 <div style={{ fontSize: '15px', fontWeight: '600', color: '#1e293b' }}>Primary Offer Letter</div>
                                 <div style={{ fontSize: '12px', color: '#64748b' }}>System Generated document</div>
                               </div>
-                              <div style={{ display: 'flex', gap: '8px' }}>
-                                <a href={profile.offerLetterUrl} target="_blank" rel="noopener noreferrer" style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#3b82f6', textDecoration: 'none', fontSize: '13px', fontWeight: '600', background: '#fff' }}>View</a>
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewPortalDocument({ url: `${API_URL}/my-offer-letter`, title: 'Primary Offer Letter', downloadName: 'OfferLetter.docx' })}
+                                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#3b82f6', fontSize: '13px', fontWeight: '600', background: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                >
+                                  <Eye size={14} /> View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleDownloadDocx}
+                                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #3b82f6', color: '#3b82f6', fontSize: '13px', fontWeight: '600', background: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                >
+                                  <Download size={14} /> Download
+                                </button>
                               </div>
                             </div>
                           );
@@ -1947,9 +2063,16 @@ const PreOnboardingPortal = () => {
                               <div style={{ fontSize: '15px', fontWeight: '600', color: '#1e293b' }}>{temp.name}</div>
                               <div style={{ fontSize: '12px', color: '#64748b' }}>Customized for you</div>
                             </div>
-                            <div style={{ display: 'flex', gap: '8px' }}>
-                              <button onClick={() => handleDownloadDynamicTemplate(temp._id, temp.name)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #3b82f6', color: '#3b82f6', background: '#fff', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>
-                                Download
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleViewPortalDocument({ url: `${API_URL}/my-profile/download-template/${temp._id}`, title: temp.name, downloadName: `${temp.name.replace(/\s+/g, '_')}.docx` })}
+                                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#3b82f6', background: '#fff', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              >
+                                <Eye size={14} /> View
+                              </button>
+                              <button type="button" onClick={() => handleDownloadDynamicTemplate(temp._id, temp.name)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #3b82f6', color: '#3b82f6', background: '#fff', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <Download size={14} /> Download
                               </button>
                               {(!sRO && !isAccepted) && (
                                 <button onClick={() => handleAcceptTemplate(temp._id)} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#10b981', color: '#fff', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}>
@@ -2326,6 +2449,67 @@ const PreOnboardingPortal = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Document / Form Viewer Modal (Mac & iOS Safari safe) */}
+      {viewerModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: '16px', backdropFilter: 'blur(4px)' }}>
+          <div style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '880px', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#0f172a' }}>{viewerModal.title}</h3>
+              <button
+                type="button"
+                onClick={() => setViewerModal(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', padding: '6px', cursor: 'pointer', color: '#64748b' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '20px', background: '#f1f5f9' }}>
+              {viewerLoading ? (
+                <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                  <Loader className="animate-spin" size={28} />
+                  <span>Loading document preview...</span>
+                </div>
+              ) : (
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
+                  <div ref={viewerDocxRef} style={{ width: '100%' }} />
+                </div>
+              )}
+            </div>
+            <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap', background: '#fff' }}>
+              <button
+                type="button"
+                onClick={() => setViewerModal(null)}
+                style={{ padding: '9px 18px', border: '1px solid #d1d5db', borderRadius: '8px', background: '#fff', color: '#475569', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+              >
+                Close
+              </button>
+              {viewerModal.blob && (viewerModal.mimeType === 'application/pdf' || viewerModal.mimeType?.startsWith('image/')) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = window.URL.createObjectURL(viewerModal.blob);
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                    setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+                  }}
+                  style={{ padding: '9px 18px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+                >
+                  Open in New Tab
+                </button>
+              )}
+              {viewerModal.blob && (
+                <button
+                  type="button"
+                  onClick={() => triggerBlobDownload(viewerModal.blob, viewerModal.downloadName || 'Document.docx', viewerModal.mimeType)}
+                  style={{ padding: '9px 18px', border: 'none', borderRadius: '8px', background: '#2563eb', color: '#fff', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Download size={14} /> Download
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -591,6 +591,12 @@ const SalaryPreviewCard = ({ formData, config }) => {
                                         <span className="font-semibold text-rose-600">₹{parseFloat(salary.lwfEmployee || '0').toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                                     </div>
                                 )}
+                                {display.showTDS !== false && parseFloat(salary.tds || 0) > 0 && (
+                                    <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                                        <span className="text-slate-600">Income Tax (TDS)</span>
+                                        <span className="font-semibold text-rose-600">₹{parseFloat(salary.tds || '0').toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                                    </div>
+                                )}
                                 {(salary.customDeductions || []).map((item, idx) => (
                                     <div key={idx} className="flex justify-between items-center py-1 border-b border-slate-50">
                                         <span className="text-slate-600 flex items-center gap-1.5">

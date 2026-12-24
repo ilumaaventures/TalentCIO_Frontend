@@ -308,7 +308,7 @@ const PayrollProcessing = () => {
           incentive: emp.variablePay?.incentive ?? emp.incentives ?? '',
           specialBonus: emp.variablePay?.specialBonus ?? '',
           otherAllowanceArrear: emp.variablePay?.otherAllowanceArrear ?? '',
-          tds: emp.deductions?.tds !== undefined ? emp.deductions.tds : '',
+          tds: emp.payrollId && emp.deductions?.tds !== undefined ? emp.deductions.tds : '',
           otherEarnings: emp.earnings?.customEarnings || [],
           otherDeductions: emp.deductions?.customDeductions || [],
           excludedClaimIds: [],
@@ -944,6 +944,7 @@ const PayrollProcessing = () => {
           otherDeductions: activeOtherDeductions,
           pfEnabled: row.pfEnabled,
           tdsEnabled: row.tdsEnabled,
+          ...(row.tds !== '' && row.tds !== undefined ? { tds: Number(row.tds) } : {}),
           esiEnabled: row.esiEnabled,
           ptEnabled: row.ptEnabled,
           lwfEnabled: row.lwfEnabled,
@@ -981,8 +982,8 @@ const PayrollProcessing = () => {
           period: `${monthName(month)} ${year}`,
           month,
           year,
-          workingDays: row.workingDays || monthWorkingDays,
-          paidDays: row.paidDays || monthWorkingDays
+          workingDays: row.workingDays !== undefined && row.workingDays !== '' ? Number(row.workingDays) : monthWorkingDays,
+          paidDays: row.paidDays !== undefined && row.paidDays !== '' ? Number(row.paidDays) : monthWorkingDays
         });
       } else {
         toast.error('Unable to generate payslip preview.');
@@ -1147,7 +1148,7 @@ const PayrollProcessing = () => {
         incentive: emp.variablePay?.incentive ?? emp.incentives ?? '',
         specialBonus: emp.variablePay?.specialBonus ?? '',
         otherAllowanceArrear: emp.variablePay?.otherAllowanceArrear ?? '',
-        tds: emp.deductions?.tds !== undefined ? emp.deductions.tds : '',
+        tds: emp.payrollId && emp.deductions?.tds !== undefined ? emp.deductions.tds : '',
         otherEarnings: emp.earnings?.customEarnings || [],
         otherDeductions: emp.deductions?.customDeductions || [],
         excludedClaimIds: [],
@@ -1737,11 +1738,11 @@ const PayrollProcessing = () => {
                       <td className="px-2 py-1.5 text-right">
                         <input
                           type="number"
-                          placeholder={String(snap.tds)}
-                          disabled={isExistingDisabled}
-                          value={row.tds !== undefined ? row.tds : ''}
+                          placeholder={row.tdsEnabled === false ? '0' : String(snap.tds)}
+                          disabled={isExistingDisabled || row.tdsEnabled === false}
+                          value={row.tdsEnabled === false ? '0' : (row.tds !== undefined ? row.tds : '')}
                           onChange={(e) => updateRow(empId, 'tds', e.target.value)}
-                          className="w-16 h-6 border border-slate-300 rounded px-1 text-xs text-right font-medium text-rose-600 bg-white focus:outline-none focus:border-blue-500"
+                          className="w-16 h-6 border border-slate-300 rounded px-1 text-xs text-right font-medium text-rose-600 bg-white focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </td>
 
@@ -2611,9 +2612,9 @@ const PayrollProcessing = () => {
                           <DeductionRow
                             label="Income Tax (TDS)"
                             amount={snap.tds}
-                            isEditable
-                            value={row.tds !== undefined ? row.tds : snap.tds}
-                            onChange={(val) => updateRow(empId, 'tds', val === '' ? undefined : Number(val))}
+                            isEditable={row.tdsEnabled !== false}
+                            value={row.tds !== undefined && row.tds !== '' ? row.tds : ''}
+                            onChange={(val) => updateRow(empId, 'tds', val === '' ? '' : Number(val))}
                           />
                         )}
                         {Object.values(snap.componentsBreakdown || {})
