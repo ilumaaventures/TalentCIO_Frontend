@@ -161,10 +161,8 @@ const MassMailModal = ({
                 setTemplates(Array.isArray(templateResponse.data) ? templateResponse.data : []);
 
                 const senderData = senderResponse.data || {};
-                const nextSenderOptions = [
-                    senderData.platformOption,
-                    ...((senderData.accounts || []).filter((account) => account.ready))
-                ].filter(Boolean);
+                const readyAccounts = (senderData.accounts || []).filter((account) => account.ready);
+                const nextSenderOptions = (readyAccounts.length > 0 ? readyAccounts : [senderData.platformOption]).filter(Boolean);
                 setSenderOptions(nextSenderOptions);
                 setSelectedEmailAccountId(
                     nextSenderOptions.some((option) => option._id === senderData.defaultAccountId)

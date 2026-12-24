@@ -137,6 +137,7 @@ import {
   DEPARTMENT_ACCESS_PERMISSIONS,
   DESIGNATION_ACCESS_PERMISSIONS,
   canAccessTAAnalytics,
+  canAccessRecruitment,
   canAccessUsers,
   canAccessOrgChart,
   canAccessCrm,
@@ -343,13 +344,15 @@ function App() {
                     </Route>
 
                     {/* Smart Recruitment & ATS (Isolated New Module) */}
-                    <Route path="/recruitment" element={<RecruitmentHubPage />} />
-                    <Route path="/recruitment/positions/new" element={<PositionEditorPage />} />
-                    <Route path="/recruitment/positions/:id/edit" element={<PositionEditorPage />} />
-                    <Route path="/recruitment/positions/:positionId/ai-screening" element={<AiScreeningDashboardPage />} />
-                    <Route path="/recruitment/positions/:positionId/review" element={<SmartReviewWorkspacePage />} />
-                    <Route path="/recruitment/positions/:positionId/bucket" element={<ApprovedBucketPage />} />
-                    <Route path="/recruitment/analytics" element={<RecruitmentAnalyticsPage />} />
+                    <Route element={<ProtectedRoute check={canAccessRecruitment} />}>
+                      <Route path="/recruitment" element={<RecruitmentHubPage />} />
+                      <Route path="/recruitment/positions/new" element={<PositionEditorPage />} />
+                      <Route path="/recruitment/positions/:id/edit" element={<PositionEditorPage />} />
+                      <Route path="/recruitment/positions/:positionId/ai-screening" element={<AiScreeningDashboardPage />} />
+                      <Route path="/recruitment/positions/:positionId/review" element={<SmartReviewWorkspacePage />} />
+                      <Route path="/recruitment/positions/:positionId/bucket" element={<ApprovedBucketPage />} />
+                      <Route path="/recruitment/analytics" element={<RecruitmentAnalyticsPage />} />
+                    </Route>
 
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/announcements" element={(

@@ -2,7 +2,6 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import MultiSelectFilter from './MultiSelectFilter';
 import {
-    interviewFilterOptions,
     dateFilterFieldOptions,
     DEFAULT_DATE_FILTER_FIELD
 } from '@/features/talent-acquisition/utils/CandidateListConstants';
@@ -18,6 +17,8 @@ const CandidateFilters = ({
     setFilterDecision,
     filterInterviewStatus,
     setFilterInterviewStatus,
+    filterAiScore,
+    setFilterAiScore,
     filterInterviewRound,
     setFilterInterviewRound,
     filterDynamicStage,
@@ -63,6 +64,7 @@ const CandidateFilters = ({
         (filterDecision && filterDecision !== 'All') ||
         (filterExperience && filterExperience !== '') ||
         (filterInterviewStatus && filterInterviewStatus !== 'All') ||
+        (filterAiScore && filterAiScore !== 'All') ||
         (filterRating && filterRating !== 'All') ||
         (filterPulledBy && filterPulledBy.length > 0) ||
         (filterUploadedBy && filterUploadedBy.length > 0) ||
@@ -83,6 +85,7 @@ const CandidateFilters = ({
         setFilterDecision?.('All');
         setFilterExperience?.('');
         setFilterInterviewStatus?.('All');
+        setFilterAiScore?.('All');
         setFilterRating?.('All');
         setFilterPulledBy?.([]);
         setFilterUploadedBy?.([]);
@@ -173,17 +176,19 @@ const CandidateFilters = ({
                     </select>
                 </div>
                 <div className="shrink-0">
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Interviews</label>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">AI Screening Score</label>
                     <select
-                        value={filterInterviewStatus}
-                        onChange={(e) => setFilterInterviewStatus(e.target.value)}
+                        value={filterAiScore}
+                        onChange={(e) => setFilterAiScore(e.target.value)}
                         className="px-2.5 py-1 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500 w-34"
                     >
-                        {interviewFilterOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
+                        <option value="All">All</option>
+                        <option value="90">90+</option>
+                        <option value="80">80+</option>
+                        <option value="70">70+</option>
+                        <option value="60">60+</option>
+                        <option value="50">50+</option>
+                        <option value="40">40+</option>
                     </select>
                 </div>
                 {([1, 2].includes(activePhase)) && (

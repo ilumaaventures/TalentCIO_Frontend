@@ -119,7 +119,7 @@ const CandidateDetails = ({ candidateId: propCandidateId, hiringRequestId: propH
                 label: `${a.fromName || a.name || 'Sender Account'} – ${a.fromAddress || a.email || ''}`
             }));
 
-            const options = [platformOpt, ...accountOpts];
+            const options = accountOpts.length > 0 ? accountOpts : [platformOpt];
             setSenderOptions(options);
 
             const defaultId = options.some(o => o._id === senderData.defaultAccountId)

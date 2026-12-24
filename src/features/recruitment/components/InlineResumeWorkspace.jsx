@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2, XCircle, PauseCircle, MessageSquarePlus, ChevronLeft, ChevronRight,
-  Search, UploadCloud, Users, FolderCheck, Send, FileText, Loader2, X, Eye
+  Search, UploadCloud, Users, FolderCheck, Send, FileText, Loader2, X, Eye, Undo2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { recruitmentApi } from '../api/recruitmentApi';
@@ -1086,6 +1086,17 @@ export default function InlineResumeWorkspace({ positionId, initialCandidateId =
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold"
                           >
                             <FolderCheck size={12} /> Open Bucket
+                          </button>
+                        )}
+                        {(selectedCandidate.reviewDecision === 'Approved' || ['Approved', 'Submitted to Client'].includes(selectedCandidate.atsStatus)) && (
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleReviewAction('unapprove')}
+                            title="Unapprove candidate"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            <Undo2 size={12} /> Unapprove
                           </button>
                         )}
                       </div>

@@ -339,6 +339,11 @@ const CandidateTableRow = ({
                             Preferred: {Array.isArray(candidate.preferredLocation) ? candidate.preferredLocation.join(', ') : candidate.preferredLocation}
                         </span>
                     )}
+                    {isInterviewRoundView && (candidate.uploadedAt || candidate.createdAt) && (
+                        <span className="text-[9px] text-slate-400">
+                            Uploaded: {format(new Date(candidate.uploadedAt || candidate.createdAt), 'dd MMM yyyy')}
+                        </span>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                         {candidate.isTransferred && (
                             <span className="inline-flex w-fit items-center rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold text-blue-700 border border-blue-200">

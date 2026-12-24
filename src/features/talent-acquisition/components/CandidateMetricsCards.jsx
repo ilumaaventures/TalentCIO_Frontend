@@ -429,7 +429,7 @@ const CandidateMetricsCards = ({
         const phase2FixedCardMap = {
             'Profile Shared': {
                 id: 'profileShared',
-                label: 'Profile Sent to Client',
+                label: 'Profile Shared with Client',
                 value: phase2Metrics.totalShortlisted,
                 icon: Users,
                 color: 'purple',

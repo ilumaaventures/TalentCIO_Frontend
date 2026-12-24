@@ -53,9 +53,52 @@ const CandidateSidePanel = ({
     const [previewMode, setPreviewMode] = useState('none'); // pdf | docx | office | external | empty | error
     const docxContainerRef = useRef(null);
 
+    // Smooth open/close transition state
+    const [panelMounted, setPanelMounted] = useState(Boolean(selectedCandidateId));
+    const [panelExpanded, setPanelExpanded] = useState(Boolean(selectedCandidateId));
+    const [lastCandidateId, setLastCandidateId] = useState(selectedCandidateId || '');
+    const transitionTimerRef = useRef(null);
+    const rafRef = useRef(null);
+
+    useEffect(() => {
+        if (transitionTimerRef.current) {
+            clearTimeout(transitionTimerRef.current);
+            transitionTimerRef.current = null;
+        }
+        if (rafRef.current) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+
+        if (selectedCandidateId) {
+            setLastCandidateId(selectedCandidateId);
+            setPanelMounted(true);
+            rafRef.current = requestAnimationFrame(() => {
+                rafRef.current = requestAnimationFrame(() => {
+                    setPanelExpanded(true);
+                    rafRef.current = null;
+                });
+            });
+        } else {
+            setPanelExpanded(false);
+            transitionTimerRef.current = setTimeout(() => {
+                setPanelMounted(false);
+                setLastCandidateId('');
+                transitionTimerRef.current = null;
+            }, 280);
+        }
+
+        return () => {
+            if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+            if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        };
+    }, [selectedCandidateId]);
+
+    const activeCandidateId = selectedCandidateId || lastCandidateId;
+
     const listIndex = useMemo(
-        () => (Array.isArray(candidates) ? candidates.findIndex((c) => c._id === selectedCandidateId) : -1),
-        [candidates, selectedCandidateId]
+        () => (Array.isArray(candidates) ? candidates.findIndex((c) => c._id === activeCandidateId) : -1),
+        [candidates, activeCandidateId]
     );
     const listCandidate = listIndex >= 0 ? candidates[listIndex] : null;
 
@@ -88,7 +131,7 @@ const CandidateSidePanel = ({
         };
     }, [selectedCandidateId]);
 
-    const candidate = fetchedCandidate && fetchedCandidate._id === selectedCandidateId
+    const candidate = fetchedCandidate && fetchedCandidate._id === activeCandidateId
         ? fetchedCandidate
         : listCandidate;
 
@@ -199,7 +242,7 @@ const CandidateSidePanel = ({
         };
     }, [selectedCandidateId, hasResume, resolvedResumeUrl, resumeFileName]);
 
-    if (!selectedCandidateId) return null;
+    if (!panelMounted) return null;
 
     const handleEditClick = () => {
         if (!candidate) return;
@@ -287,11 +330,12 @@ const CandidateSidePanel = ({
 
     return (
         <div
+            aria-hidden={!panelExpanded}
             className={`${
                 isSidePanelMaximized
-                    ? 'fixed top-0 right-0 bottom-0 left-0 md:left-64 z-100'
-                    : 'w-full lg:w-[70%] sticky top-20 h-[calc(100vh-100px)]'
-            } bg-slate-50/70 border border-slate-200 rounded-2xl shadow-xl overflow-hidden flex flex-col p-3 gap-2.5`}
+                    ? `fixed top-0 right-0 bottom-0 left-0 md:left-64 z-100 ${panelExpanded ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-6 pointer-events-none'}`
+                    : `${panelExpanded ? 'w-full lg:w-[70%] opacity-100 translate-x-0' : 'w-full lg:w-0 opacity-0 translate-x-6 pointer-events-none'} sticky top-20 h-[calc(100vh-100px)] shrink-0`
+            } bg-slate-50/70 border border-slate-200 rounded-2xl shadow-xl overflow-hidden flex flex-col p-3 gap-2.5 transition-[width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         >
             {/* Top Action Bar */}
             <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -462,25 +506,25 @@ const CandidateSidePanel = ({
                         <iframe
                             title="Resume PDF Preview"
                             src={`${previewUrl}#toolbar=0&view=FitH`}
-                            className="w-full h-full min-h-[600px] border-0"
+                            className={`w-full h-full min-h-[600px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`}
                         />
                     )}
                     <div
                         ref={docxContainerRef}
-                        className={previewMode === 'docx' ? 'p-5 bg-white min-h-full text-sm' : 'hidden'}
+                        className={previewMode === 'docx' ? `p-5 bg-white min-h-full text-sm transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}` : 'hidden'}
                     />
                     {previewMode === 'office' && previewUrl && (
                         <iframe
                             title="Word Document Viewer"
                             src={`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(previewUrl)}`}
-                            className="w-full h-full min-h-[600px] border-0"
+                            className={`w-full h-full min-h-[600px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`}
                         />
                     )}
                     {previewMode === 'external' && previewUrl && (
                         <iframe
                             title="Document Viewer"
                             src={`https://docs.google.com/gview?url=${encodeURIComponent(previewUrl)}&embedded=true`}
-                            className="w-full h-full min-h-[600px] border-0"
+                            className={`w-full h-full min-h-[600px] border-0 transition-opacity duration-200 ${previewLoading ? 'opacity-0' : 'opacity-100'}`}
                         />
                     )}
                 </div>

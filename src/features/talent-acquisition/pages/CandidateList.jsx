@@ -148,6 +148,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
     const [filterDecision, setFilterDecision] = useState(() => savedFilters?.filterDecision ?? 'All');
     const [filterExperience, setFilterExperience] = useState(() => savedFilters?.filterExperience ?? '');
     const [filterInterviewStatus, setFilterInterviewStatus] = useState(() => savedFilters?.filterInterviewStatus ?? 'All');
+    const [filterAiScore, setFilterAiScore] = useState(() => savedFilters?.filterAiScore ?? 'All');
     const [filterRating, setFilterRating] = useState(() => savedFilters?.filterRating ?? 'All');
     const [filterPulledBy, setFilterPulledBy] = useState(() => savedFilters?.filterPulledBy ?? []);
     const [filterUploadedBy, setFilterUploadedBy] = useState(() => {
@@ -393,6 +394,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             filterDecision,
             filterExperience,
             filterInterviewStatus,
+            filterAiScore,
             filterRating,
             filterPulledBy,
             filterUploadedBy,
@@ -424,6 +426,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         filterDecision,
         filterExperience,
         filterInterviewStatus,
+        filterAiScore,
         filterRating,
         filterPulledBy,
         filterUploadedBy,
@@ -452,7 +455,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             return;
         }
         setPage(1);
-    }, [activePhase, candidateNameSearch, filterPreference, filterStatus, filterDecision, filterExperience, filterInterviewStatus, filterRating, filterPulledBy, filterUploadedBy, filterUploadType, createdDatePreset, dateFilterField, dateFrom, dateTo, filterTransferred, filterProfileShared, filterInterviewRound, filterDynamicStage, filterSubmittedByTenant, filterDuplicatesOnly]);
+    }, [activePhase, candidateNameSearch, filterPreference, filterStatus, filterDecision, filterExperience, filterInterviewStatus, filterAiScore, filterRating, filterPulledBy, filterUploadedBy, filterUploadType, createdDatePreset, dateFilterField, dateFrom, dateTo, filterTransferred, filterProfileShared, filterInterviewRound, filterDynamicStage, filterSubmittedByTenant, filterDuplicatesOnly]);
 
     const normalizedCandidateNameSearch = debouncedCandidateNameSearch.trim().toLowerCase();
     const matchesCandidateNameSearch = useCallback((candidate) => {
@@ -471,6 +474,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             filterStatus: statusOverride = filterStatus,
             filterDecision: decisionOverride = filterDecision,
             filterInterviewStatus: interviewStatusOverride = filterInterviewStatus,
+            filterAiScore: aiScoreOverride = filterAiScore,
             filterPreference: preferenceOverride = filterPreference,
             filterRating: ratingOverride = filterRating,
             filterInterviewRound: roundOverride = filterInterviewRound,
@@ -496,6 +500,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
             params.filterDecision = decisionOverride;
             params.filterExperience = filterExperience;
             params.filterInterviewStatus = interviewStatusOverride;
+            params.filterAiScore = aiScoreOverride;
             params.filterRating = ratingOverride;
             params.filterPulledBy = JSON.stringify(filterPulledBy);
             params.filterUploadedBy = JSON.stringify(filterUploadedBy);
@@ -524,6 +529,7 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
         filterExperience,
         filterInterviewRound,
         filterInterviewStatus,
+        filterAiScore,
         filterPreference,
         filterProfileShared,
         filterPulledBy,
@@ -781,9 +787,18 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                 }
             }
 
-            return matchStatus && matchDecision && matchInterviewStatus && matchProfileShared && matchInterviewRound && matchDynamicStage;
+            let matchAiScore = true;
+            if (filterAiScore && filterAiScore !== 'All' && !isNaN(Number(filterAiScore))) {
+                const minAiScore = Number(filterAiScore);
+                const rounds = getRoundsForPhase(candidate, 1);
+                matchAiScore = rounds.some((r) =>
+                    r?.aiScreeningScore !== undefined && r?.aiScreeningScore !== null && r?.aiScreeningScore !== '' && Number(r.aiScreeningScore) >= minAiScore
+                );
+            }
+
+            return matchStatus && matchDecision && matchInterviewStatus && matchAiScore && matchProfileShared && matchInterviewRound && matchDynamicStage;
         });
-    }, [basePhase1Candidates, filterDecision, filterDynamicStage, filterInterviewRound, filterInterviewStatus, filterProfileShared, filterStatus, isProfileSharedCandidate]);
+    }, [basePhase1Candidates, filterAiScore, filterDecision, filterDynamicStage, filterInterviewRound, filterInterviewStatus, filterProfileShared, filterStatus, isProfileSharedCandidate]);
 
     const metrics = useMemo(() => {
         if (usesBackendPagination && cardMetrics?.phase1Metrics) {
@@ -900,9 +915,17 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                     }
                 }
             }
-            return matchDecision && matchInterviewStatus && matchDynamicStage;
+            let matchAiScore = true;
+            if (filterAiScore && filterAiScore !== 'All' && !isNaN(Number(filterAiScore))) {
+                const minAiScore = Number(filterAiScore);
+                const rounds = getDisplayInterviewRoundsForPhase(candidate, 2);
+                matchAiScore = rounds.some((r) =>
+                    r?.aiScreeningScore !== undefined && r?.aiScreeningScore !== null && r?.aiScreeningScore !== '' && Number(r.aiScreeningScore) >= minAiScore
+                );
+            }
+            return matchDecision && matchInterviewStatus && matchAiScore && matchDynamicStage;
         });
-    }, [activePhase, basePhase2Candidates, candidates, filterDecision, filterDynamicStage, filterInterviewStatus, usesBackendPagination]);
+    }, [activePhase, basePhase2Candidates, candidates, filterAiScore, filterDecision, filterDynamicStage, filterInterviewStatus, usesBackendPagination]);
 
     const phase2Metrics = useMemo(() => {
         if (usesBackendPagination && cardMetrics?.phase2Metrics) {
@@ -1727,6 +1750,8 @@ const LegacyCandidateList = ({ hiringRequestId, positionName, isLegacyView = fal
                         setFilterDecision={setFilterDecision}
                         filterInterviewStatus={filterInterviewStatus}
                         setFilterInterviewStatus={setFilterInterviewStatus}
+                        filterAiScore={filterAiScore}
+                        setFilterAiScore={setFilterAiScore}
                         filterInterviewRound={filterInterviewRound}
                         setFilterInterviewRound={setFilterInterviewRound}
                         filterDynamicStage={filterDynamicStage}

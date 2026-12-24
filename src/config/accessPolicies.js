@@ -40,6 +40,7 @@ export const TA_WORKFLOWS_ACCESS_PERMISSIONS = [
     'ta.edit'
 ];
 export const TA_ANALYTICS_PERMISSIONS = ['ta.manage', 'ta.analytics.global', 'ta.analytics.assigned'];
+export const RECRUITMENT_VIEW_PERMISSIONS = ['recruitment.view'];
 export const TA_EMAIL_TEMPLATE_PERMISSIONS = ['ta.email_template.manage'];
 export const TA_CLIENT_EMAIL_HISTORY_PERMISSIONS = ['ta.email_history.client.view'];
 export const BUSINESS_UNIT_ACCESS_PERMISSIONS = ['business_unit.read', 'business_unit.create', 'business_unit.update'];
@@ -77,6 +78,11 @@ export const canAccessTAAnalytics = (user) => (
     isAdminUser(user)
     || hasAnyPermission(user, TA_ANALYTICS_PERMISSIONS)
     || Boolean(user?.isTAAnalyticsViewer)
+);
+
+export const canAccessRecruitment = (user) => (
+    isAdminUser(user)
+    || hasAnyPermission(user, RECRUITMENT_VIEW_PERMISSIONS)
 );
 
 export const canViewTACandidateDetails = (user) => (
