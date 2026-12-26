@@ -14,6 +14,12 @@ import {
     DOSSIER_ALLOWED_FILE_TYPES,
     DOSSIER_FILE_MAX_SIZE_BYTES
 } from '@/features/employee-dossier/utils/DossierHelpers';
+import PayslipModal from '@/features/payroll/components/PayslipModal';
+
+const PAYSLIP_MONTH_NAMES = [
+    'january', 'february', 'march', 'april', 'may', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december'
+];
 
 export const DocumentsTab = ({
     profile,
@@ -43,6 +49,7 @@ export const DocumentsTab = ({
 
     // New state for custom document titles
     const [showTitleModal, setShowTitleModal] = useState(false);
+    const [viewingPayslip, setViewingPayslip] = useState(null);
     const [customDocTitle, setCustomDocTitle] = useState('');
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [documentReviewModal, setDocumentReviewModal] = useState(null);
@@ -461,6 +468,43 @@ export const DocumentsTab = ({
 
     const handleView = async (doc) => {
         if (!doc) return;
+
+        if (doc.category === 'Payslips') {
+            try {
+                const labelSource = `${doc.title || ''} ${doc.fileName || ''}`;
+                const periodMatch = labelSource.match(/(january|february|march|april|may|june|july|august|september|october|november|december)[\s_-]+(\d{4})/i);
+                let payrollRecordId = null;
+
+                if (periodMatch) {
+                    const monthNum = PAYSLIP_MONTH_NAMES.indexOf(periodMatch[1].toLowerCase()) + 1;
+                    const yearNum = parseInt(periodMatch[2], 10);
+                    const periodStr = `${periodMatch[1]} ${yearNum}`.toLowerCase();
+
+                    const histEntry = (profile?.compensation?.payrollHistory || []).find(
+                        h => String(h?.period || '').trim().toLowerCase() === periodStr
+                    );
+                    const urlMatch = String(histEntry?.payslipUrl || '').match(/\/payroll\/records\/([a-f0-9]{24})/i);
+                    if (urlMatch) {
+                        payrollRecordId = urlMatch[1];
+                    } else if (monthNum > 0 && yearNum > 2000) {
+                        const recRes = await api.get('/payroll/records', {
+                            params: { userId, month: monthNum, year: yearNum, limit: 1 }
+                        });
+                        payrollRecordId = recRes.data?.data?.[0]?._id || null;
+                    }
+                }
+
+                if (payrollRecordId) {
+                    const slipRes = await api.get(`/payroll/records/${payrollRecordId}/generate-payslip`);
+                    if (slipRes.data?.payslip) {
+                        setViewingPayslip(slipRes.data.payslip);
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn('Could not load Official Compensation Statement, falling back to PDF preview:', err);
+            }
+        }
 
         if (previewModalDoc?.url) {
             URL.revokeObjectURL(previewModalDoc.url);
@@ -1193,6 +1237,12 @@ export const DocumentsTab = ({
                     </div>
                 </div>
             )}
+
+            <PayslipModal
+                viewingPayslip={viewingPayslip}
+                setViewingPayslip={setViewingPayslip}
+                profile={profile}
+            />
         </div>
 
     );
