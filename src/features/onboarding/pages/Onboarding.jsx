@@ -153,6 +153,7 @@ const Onboarding = () => {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [expandedSections, setExpandedSections] = useState({});
+  const [placeholderTab, setPlaceholderTab] = useState('single');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1044,21 +1045,32 @@ const Onboarding = () => {
     }
   };
 
-  const insertPlaceholderAtCursor = (tag) => {
-    const textarea = contentTextareaRef.current;
-    const current = editFormData.content || '';
+  const buildContentWithInsertedTag = (textarea, current, tag) => {
+    const cleanTag = String(tag || '').trim();
     if (!textarea) {
-      setEditFormData(prev => ({ ...prev, content: (prev.content || '') + tag }));
-      return;
+      return { nextContent: (current || '') + cleanTag, cursorPos: null };
     }
     const start = textarea.selectionStart ?? current.length;
     const end = textarea.selectionEnd ?? current.length;
-    const nextContent = current.substring(0, start) + tag + current.substring(end);
+    const lineStart = current.lastIndexOf('\n', start - 1) + 1;
+    const linePrefix = current.slice(lineStart, start);
+    // If only whitespace precedes the cursor on this line, strip it so the tag starts at column 0
+    const insertStart = /^[ \t]*$/.test(linePrefix) ? lineStart : start;
+    const nextContent = current.substring(0, insertStart) + cleanTag + current.substring(end);
+    return { nextContent, cursorPos: insertStart + cleanTag.length };
+  };
+
+  const insertPlaceholderAtCursor = (tag) => {
+    const textarea = contentTextareaRef.current;
+    const current = editFormData.content || '';
+    const { nextContent, cursorPos } = buildContentWithInsertedTag(textarea, current, tag);
     setEditFormData(prev => ({ ...prev, content: nextContent }));
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + tag.length, start + tag.length);
-    }, 0);
+    if (textarea && cursorPos !== null) {
+      setTimeout(() => {
+        textarea.focus();
+        textarea.setSelectionRange(cursorPos, cursorPos);
+      }, 0);
+    }
   };
 
   const loadEditItemPreview = async (item, customContent = null, fileOverride = null) => {
@@ -1188,7 +1200,7 @@ const Onboarding = () => {
       try {
         const res = await api.get(`/onboarding/settings/templates/dynamic/${encodeURIComponent(targetId)}/content`);
         if (res.data?.content) {
-          const cleaned = res.data.content.replace(/\r\n/g, '\n').replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+          const cleaned = res.data.content.replace(/\r\n/g, '\n').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
           setEditFormData(prev => ({ ...prev, content: cleaned }));
           setEditInitialContent(cleaned);
         }
@@ -1242,18 +1254,14 @@ const Onboarding = () => {
   const insertCandidatePlaceholder = (tag) => {
     const textarea = candidateTextareaRef.current;
     const current = candidateTemplateContent || '';
-    if (!textarea) {
-      setCandidateTemplateContent(prev => prev + tag);
-      return;
-    }
-    const start = textarea.selectionStart ?? current.length;
-    const end = textarea.selectionEnd ?? current.length;
-    const nextContent = current.substring(0, start) + tag + current.substring(end);
+    const { nextContent, cursorPos } = buildContentWithInsertedTag(textarea, current, tag);
     setCandidateTemplateContent(nextContent);
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + tag.length, start + tag.length);
-    }, 0);
+    if (textarea && cursorPos !== null) {
+      setTimeout(() => {
+        textarea.focus();
+        textarea.setSelectionRange(cursorPos, cursorPos);
+      }, 0);
+    }
   };
 
   const handleOpenCandidateTemplateEdit = async (employee, item) => {
@@ -1275,7 +1283,7 @@ const Onboarding = () => {
     setCandidateInitialContent('');
     try {
       const res = await api.get(`/onboarding/employees/${employee._id}/templates/${encodeURIComponent(templateIdentifier)}/content`);
-      const cleaned = (res.data?.content || '').replace(/\r\n/g, '\n').replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+      const cleaned = (res.data?.content || '').replace(/\r\n/g, '\n').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
       setCandidateTemplateContent(cleaned);
       setCandidateInitialContent(cleaned);
       setIsTemplateCustomized(Boolean(res.data?.isCustomized));
@@ -2279,64 +2287,142 @@ const Onboarding = () => {
               <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#334155', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertTriangle size={18} style={{ color: '#f59e0b' }} /> Available Placeholders Reference
               </h3>
-              <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '20px' }}>Copy and paste these exact tags into your Word document. The system will automatically replace them with real data.</p>
+              <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '16px' }}>Copy and paste these exact tags into your Word document. The system will automatically replace them with real data.</p>
 
-              <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px' }}>Single Values</h4>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px', marginBottom: '24px' }}>
-                {(() => {
-                  const basePlaceholders = [
-                    { tag: '{employee_full_name}', desc: 'Full Name' }, { tag: '{employee_first_name}', desc: 'First Name' },
-                    { tag: '{employee_last_name}', desc: 'Last Name' }, { tag: '{designation}', desc: 'Designation' },
-                    { tag: '{joining_date}', desc: 'Joining Date' }, { tag: '{annual_ctc}', desc: 'Annual CTC' },
-                    { tag: '{employee_address}', desc: 'Full Address' }, { tag: '{work_location}', desc: 'Work Location' },
-                    { tag: '{probation_period}', desc: 'Probation Period' }, { tag: '{basic_salary}', desc: 'Basic Salary' },
-                    { tag: '{hra}', desc: 'House Rent Allowance' }, { tag: '{special_allowance}', desc: 'Special Allowance' },
-                    { tag: '{monthly_gross}', desc: 'Monthly Gross' }, { tag: '{monthly_ctc}', desc: 'Monthly CTC' },
-                    { tag: '{offer_date}', desc: 'Date of Offer' }, { tag: '{hr_name}', desc: 'Authorized Signatory Name' },
-                    { tag: '{@salary_table}', desc: 'Auto-Generated Salary Breakup Table' },
-                    { tag: '{@employee_signature}', desc: 'Auto-Generated Digital Signature (Canvas Image / Typed Name)' },
-                    { tag: '{employee_signature_date}', desc: 'Signature Date' },
-                    { tag: '{employee_signature_ip}', desc: 'Signature IP Address' },
-                    { tag: '{current_date}', desc: 'Current Date' }
-                  ];
-
-                  const dynamicPlaceholders = [];
-                  const seenTags = new Set(basePlaceholders.map(p => p.tag));
-                  const addTag = (tag, desc) => {
-                    if (!tag || seenTags.has(tag)) return;
-                    seenTags.add(tag);
-                    dynamicPlaceholders.push({ tag, desc });
-                  };
-
-                  if (payrollConfig?.salaryComponents) {
-                    payrollConfig.salaryComponents.forEach(c => {
-                      if (['basic', 'hra', 'special'].includes(c.id)) return;
-                      const isCustomTimestamp = /^custom_\d+$/i.test(c.id || '');
-                      const cleanId = isCustomTimestamp && c.name
-                        ? c.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
-                        : String(c.id || '').replace(/([A-Z])/g, '_$1').toLowerCase();
-                      if (!cleanId) return;
-                      addTag(`{${cleanId}}`, `${c.name} (Monthly)`);
-                      addTag(`{${cleanId}_annual}`, `${c.name} (Annual)`);
-                    });
-                  }
-
-                  return [...basePlaceholders, ...dynamicPlaceholders].map(p => (
-                    <div
-                      key={p.tag}
-                      onClick={() => {
-                        navigator.clipboard?.writeText(p.tag);
-                        toast.success(`Copied ${p.tag}`);
-                      }}
-                      title="Click to copy placeholder"
-                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', cursor: 'pointer' }}
-                    >
-                      <span style={{ fontFamily: 'Calibri, "Segoe UI", sans-serif', fontSize: '12pt', fontWeight: '600', color: '#0f172a', wordBreak: 'break-word' }}>{p.tag}</span>
-                      <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', textAlign: 'right' }}>{p.desc}</span>
-                    </div>
-                  ));
-                })()}
+              <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', marginBottom: '16px' }}>
+                {[
+                  { id: 'single', label: 'Single Values' },
+                  { id: 'potential', label: 'Potential Package' }
+                ].map(t => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPlaceholderTab(t.id)}
+                    style={{
+                      padding: '8px 14px',
+                      border: 'none',
+                      borderBottom: placeholderTab === t.id ? '2px solid #2563eb' : '2px solid transparent',
+                      background: 'transparent',
+                      color: placeholderTab === t.id ? '#2563eb' : '#64748b',
+                      fontSize: '13px',
+                      fontWeight: '700',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
+
+              {placeholderTab === 'single' ? (
+                <>
+                  <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px' }}>Single Values</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px', marginBottom: '24px' }}>
+                    {(() => {
+                      const basePlaceholders = [
+                        { tag: '{employee_full_name}', desc: 'Full Name' }, { tag: '{employee_first_name}', desc: 'First Name' },
+                        { tag: '{employee_last_name}', desc: 'Last Name' }, { tag: '{designation}', desc: 'Designation' },
+                        { tag: '{joining_date}', desc: 'Joining Date' }, { tag: '{annual_ctc}', desc: 'Annual CTC' },
+                        { tag: '{employee_address}', desc: 'Full Address' }, { tag: '{work_location}', desc: 'Work Location' },
+                        { tag: '{probation_period}', desc: 'Probation Period' }, { tag: '{basic_salary}', desc: 'Basic Salary' },
+                        { tag: '{hra}', desc: 'House Rent Allowance' }, { tag: '{special_allowance}', desc: 'Special Allowance' },
+                        { tag: '{monthly_gross}', desc: 'Monthly Gross' }, { tag: '{monthly_ctc}', desc: 'Monthly CTC' },
+                        { tag: '{bonus}', desc: 'Bonus' }, { tag: '{potential_package}', desc: 'Potential Package' },
+                        { tag: '{offer_date}', desc: 'Date of Offer' }, { tag: '{hr_name}', desc: 'Authorized Signatory Name' },
+                        { tag: '{@salary_table}', desc: 'Auto-Generated Salary Breakup Table' },
+                        { tag: '{@potential_package_table}', desc: 'Auto-Generated Potential Package Table' },
+                        { tag: '{@employee_signature}', desc: 'Auto-Generated Digital Signature (Canvas Image / Typed Name)' },
+                        { tag: '{employee_signature_date}', desc: 'Signature Date' },
+                        { tag: '{employee_signature_ip}', desc: 'Signature IP Address' },
+                        { tag: '{current_date}', desc: 'Current Date' }
+                      ];
+
+                      const dynamicPlaceholders = [];
+                      const seenTags = new Set(basePlaceholders.map(p => p.tag));
+                      const addTag = (tag, desc) => {
+                        if (!tag || seenTags.has(tag)) return;
+                        seenTags.add(tag);
+                        dynamicPlaceholders.push({ tag, desc });
+                      };
+
+                      if (payrollConfig?.salaryComponents) {
+                        payrollConfig.salaryComponents.forEach(c => {
+                          if (['basic', 'hra', 'special'].includes(c.id)) return;
+                          const isCustomTimestamp = /^custom_\d+$/i.test(c.id || '');
+                          const cleanId = isCustomTimestamp && c.name
+                            ? c.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+                            : String(c.id || '').replace(/([A-Z])/g, '_$1').toLowerCase();
+                          if (!cleanId) return;
+                          addTag(`{${cleanId}}`, `${c.name} (Monthly)`);
+                          addTag(`{${cleanId}_annual}`, `${c.name} (Annual)`);
+                        });
+                      }
+
+                      return [...basePlaceholders, ...dynamicPlaceholders].map(p => (
+                        <div
+                          key={p.tag}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(p.tag);
+                            toast.success(`Copied ${p.tag}`);
+                          }}
+                          title="Click to copy placeholder"
+                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', cursor: 'pointer' }}
+                        >
+                          <span style={{ fontFamily: 'Calibri, "Segoe UI", sans-serif', fontSize: '12pt', fontWeight: '600', color: '#0f172a', wordBreak: 'break-word' }}>{p.tag}</span>
+                          <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', textAlign: 'right' }}>{p.desc}</span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                </>
+              ) : (
+                <div style={{ marginBottom: '24px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+                    {[
+                      { tag: '{@potential_package_table}', desc: 'Auto-Generated Potential Package Table' },
+                      { tag: '{monthly_ctc}', desc: 'Monthly CTC' },
+                      { tag: '{annual_ctc}', desc: 'Annual CTC' },
+                      { tag: '{bonus}', desc: 'Bonus (Four Equal Tranches of 3 Months)' },
+                      { tag: '{potential_package}', desc: 'Potential Package (Annual CTC + Bonus)' }
+                    ].map(p => (
+                      <div
+                        key={p.tag}
+                        onClick={() => {
+                          navigator.clipboard?.writeText(p.tag);
+                          toast.success(`Copied ${p.tag}`);
+                        }}
+                        title="Click to copy placeholder"
+                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', cursor: 'pointer' }}
+                      >
+                        <span style={{ fontFamily: 'Calibri, "Segoe UI", sans-serif', fontSize: '12pt', fontWeight: '600', color: '#0f172a', wordBreak: 'break-word' }}>{p.tag}</span>
+                        <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', textAlign: 'right' }}>{p.desc}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ background: '#fff', borderRadius: '10px', border: '1px solid #cbd5e1', overflow: 'hidden', maxWidth: '640px' }}>
+                    <div style={{ padding: '10px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontSize: '12px', fontWeight: '700', color: '#334155', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>Potential Package Table Format ({`{@potential_package_table}`})</span>
+                      <span style={{ fontSize: '11px', fontWeight: '500', color: '#64748b' }}>Example Values</span>
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: '#0f172a' }}>
+                      <tbody>
+                        {[
+                          { label: 'Monthly CTC', value: '50000', bold: false },
+                          { label: 'Annual CTC', value: '600000', bold: true },
+                          { label: 'Bonus (will be paid in four equal tranche of three months)', value: '20000', bold: false },
+                          { label: 'Potential Package', value: '620000', bold: true }
+                        ].map((row, idx, arr) => (
+                          <tr key={row.label} style={{ borderBottom: idx < arr.length - 1 ? '1px solid #e2e8f0' : 'none', background: row.bold ? '#f8fafc' : '#fff' }}>
+                            <td style={{ padding: '10px 16px', fontWeight: row.bold ? '700' : '500', borderRight: '1px solid #e2e8f0' }}>{row.label}</td>
+                            <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: row.bold ? '700' : '500', fontVariantNumeric: 'tabular-nums', width: '140px' }}>{row.value}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px' }}>Table Format Loops (Automatic Table Breakups)</h4>
               <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>Create a table in Word with the headers. In the data row, start with the loop opener and end with the loop closer. The row will automatically duplicate for each item in the breakdown.</p>
@@ -3520,6 +3606,7 @@ const Onboarding = () => {
                             { label: 'Annual CTC', tag: '{annual_ctc}' },
                             { label: 'Address', tag: '{employee_address}' },
                             { label: 'Salary Table', tag: '{@salary_table}' },
+                            { label: 'Potential Package', tag: '{@potential_package_table}' },
                             { label: 'Signature', tag: '{@employee_signature}' }
                           ].map(p => (
                             <button
@@ -3576,7 +3663,7 @@ const Onboarding = () => {
                             onClick={() => {
                               setEditFormData(prev => ({
                                 ...prev,
-                                content: (prev.content || '').replace(/\r\n/g, '\n').replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+                                content: (prev.content || '').replace(/\r\n/g, '\n').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
                               }));
                               toast.success('Excess blank lines removed');
                             }}
@@ -3941,6 +4028,7 @@ const Onboarding = () => {
                           { label: 'Annual CTC', tag: '{annual_ctc}' },
                           { label: 'Address', tag: '{employee_address}' },
                           { label: 'Salary Table', tag: '{@salary_table}' },
+                          { label: 'Potential Package', tag: '{@potential_package_table}' },
                           { label: 'Signature', tag: '{@employee_signature}' }
                         ].map(p => (
                           <button
@@ -3996,7 +4084,7 @@ const Onboarding = () => {
                           type="button"
                           onClick={() => {
                             setCandidateTemplateContent(prev =>
-                              (prev || '').replace(/\r\n/g, '\n').replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+                              (prev || '').replace(/\r\n/g, '\n').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
                             );
                             toast.success('Excess blank lines removed');
                           }}
